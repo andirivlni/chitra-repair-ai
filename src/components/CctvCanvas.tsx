@@ -247,53 +247,58 @@ export function CctvCanvas({
         {/* Detection Bounding Boxes */}
         {showDetections &&
           visibleDetections.map((det) => {
-            const boxColor =
-              det.label === "Repairing" ? "#1d4ed8" : "#0d9488";
+            const isRepairing = det.label === "Repairing";
+            const strokeColor = isRepairing ? "#0089b6" : "#0d9488";
+            const tagBg = isRepairing ? "#0089b6" : "#0d9488";
             return (
               <g key={det.id} className="pointer-events-none">
+                {/* Thin, clean bounding box */}
                 <rect
                   x={det.x}
                   y={det.y}
                   width={det.w}
                   height={det.h}
-                  fill={boxColor}
-                  fillOpacity={0.12}
-                  stroke={boxColor}
-                  strokeWidth={0.45}
-                  rx={0.5}
+                  fill={strokeColor}
+                  fillOpacity={0.08}
+                  stroke={strokeColor}
+                  strokeWidth={0.35}
+                  rx={0.6}
                 />
-                {/* Technician Silhouette Placeholder inside box */}
+
+                {/* Minimalist person dot marker */}
                 <circle
                   cx={det.x + det.w / 2}
-                  cy={det.y + det.h * 0.28}
-                  r={det.w * 0.22}
-                  fill="#e2e8f0"
-                  fillOpacity={0.75}
+                  cy={det.y + det.h * 0.22}
+                  r={det.w * 0.18}
+                  fill="#ffffff"
+                  fillOpacity={0.85}
                 />
                 <rect
-                  x={det.x + det.w * 0.25}
-                  y={det.y + det.h * 0.48}
-                  width={det.w * 0.5}
-                  height={det.h * 0.42}
+                  x={det.x + det.w * 0.22}
+                  y={det.y + det.h * 0.42}
+                  width={det.w * 0.56}
+                  height={det.h * 0.48}
                   rx={0.6}
-                  fill="#94a3b8"
+                  fill="#ffffff"
                   fillOpacity={0.7}
                 />
-                {/* Label Tag */}
+
+                {/* Clean, readable Label Tag without overlap */}
                 <rect
                   x={det.x}
-                  y={Math.max(1, det.y - 4.2)}
-                  width={det.label === "Repairing" ? 11.5 : 14.5}
-                  height={4}
-                  rx={0.7}
-                  fill={boxColor}
+                  y={Math.max(1, det.y - 3.4)}
+                  width={isRepairing ? 10.5 : 12.5}
+                  height={3.2}
+                  rx={0.6}
+                  fill={tagBg}
                 />
                 <text
                   x={det.x + 0.8}
-                  y={Math.max(3.8, det.y - 1.4)}
-                  fontSize="2.1"
+                  y={Math.max(3.2, det.y - 1.2)}
+                  fontSize="1.8"
                   fontWeight="700"
                   fill="#ffffff"
+                  letterSpacing="0.02em"
                 >
                   {det.label} {Math.round(det.confidence * 100)}%
                 </text>

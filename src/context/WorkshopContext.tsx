@@ -196,7 +196,7 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       });
 
       // Occasionally append a simulated detection log
-      if (Math.random() > 0.45) {
+      if (Math.random() > 0.55) {
         const camBoxes = detectionsByCamera["cctv-01"] ?? [];
         if (camBoxes.length > 0) {
           const picked = camBoxes[Math.floor(Math.random() * camBoxes.length)];
@@ -215,7 +215,7 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
           }
         }
       }
-    }, 3000);
+    }, 4000);
 
     return () => clearInterval(timer);
   }, [isLive, settings.dataMode, zones, detectionsByCamera, addEvent]);
