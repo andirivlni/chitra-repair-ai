@@ -6,6 +6,7 @@ import { DetectionBox, Zone } from "@/types/workshop";
 interface CctvCanvasProps {
   cameraId: string;
   cameraName: string;
+  streamUrl?: string;
   zones: Zone[];
   detections: DetectionBox[];
   confidenceThreshold: number;
@@ -22,6 +23,7 @@ interface CctvCanvasProps {
 export function CctvCanvas({
   cameraId,
   cameraName,
+  streamUrl,
   zones,
   detections,
   confidenceThreshold,
@@ -93,66 +95,77 @@ export function CctvCanvas({
         fillContainer ? "h-full min-h-[240px]" : "aspect-video"
       }`}
     >
-      {/* Simulated Workshop Floor Backdrop */}
-      <svg
-        viewBox="0 0 1000 562"
-        className="w-full h-full object-cover"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <defs>
-          <linearGradient id={`floor-${cameraId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#64748b" />
-            <stop offset="35%" stopColor="#94a3b8" />
-            <stop offset="100%" stopColor="#78716c" />
-          </linearGradient>
-          <linearGradient id={`wall-${cameraId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#475569" />
-          </linearGradient>
-        </defs>
-
-        {/* Background Workshop Wall & Ceiling */}
-        <rect x="0" y="0" width="1000" height="210" fill={`url(#wall-${cameraId})`} />
-        {/* Floor */}
-        <polygon
-          points="0,210 1000,210 1000,562 0,562"
-          fill={`url(#floor-${cameraId})`}
+      {/* Video Background (or SVG fallback) */}
+      {streamUrl ? (
+        <video
+          src={streamUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover"
         />
-        {/* Concrete floor grid lines */}
-        <g stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1.5">
-          <line x1="200" y1="210" x2="50" y2="562" />
-          <line x1="400" y1="210" x2="320" y2="562" />
-          <line x1="600" y1="210" x2="680" y2="562" />
-          <line x1="800" y1="210" x2="950" y2="562" />
-          <line x1="0" y1="300" x2="1000" y2="300" />
-          <line x1="0" y1="410" x2="1000" y2="410" />
-        </g>
+      ) : (
+        <svg
+          viewBox="0 0 1000 562"
+          className="w-full h-full object-cover"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <linearGradient id={`floor-${cameraId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#64748b" />
+              <stop offset="35%" stopColor="#94a3b8" />
+              <stop offset="100%" stopColor="#78716c" />
+            </linearGradient>
+            <linearGradient id={`wall-${cameraId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#334155" />
+              <stop offset="100%" stopColor="#475569" />
+            </linearGradient>
+          </defs>
 
-        {/* Workshop Pillars & Machinery Silhouettes */}
-        <rect x="570" y="25" width="34" height="240" fill="#ca8a04" opacity="0.85" />
-        <rect x="70" y="70" width="110" height="160" rx="4" fill="#cbd5e1" opacity="0.55" />
-        <rect x="195" y="90" width="85" height="135" rx="4" fill="#94a3b8" opacity="0.6" />
-        <rect x="700" y="130" width="130" height="170" rx="6" fill="#475569" opacity="0.7" />
+          {/* Background Workshop Wall & Ceiling */}
+          <rect x="0" y="0" width="1000" height="210" fill={`url(#wall-${cameraId})`} />
+          {/* Floor */}
+          <polygon
+            points="0,210 1000,210 1000,562 0,562"
+            fill={`url(#floor-${cameraId})`}
+          />
+          {/* Concrete floor grid lines */}
+          <g stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1.5">
+            <line x1="200" y1="210" x2="50" y2="562" />
+            <line x1="400" y1="210" x2="320" y2="562" />
+            <line x1="600" y1="210" x2="680" y2="562" />
+            <line x1="800" y1="210" x2="950" y2="562" />
+            <line x1="0" y1="300" x2="1000" y2="300" />
+            <line x1="0" y1="410" x2="1000" y2="410" />
+          </g>
 
-        {/* Giant OTR Tire in Bay A (Z1) */}
-        <g transform="translate(465, 345)">
-          <ellipse cx="0" cy="0" rx="76" ry="44" fill="#1e293b" stroke="#0f172a" strokeWidth="6" />
-          <ellipse cx="0" cy="0" rx="44" ry="24" fill="#475569" />
-          <ellipse cx="0" cy="0" rx="22" ry="11" fill="#1e293b" />
-        </g>
+          {/* Workshop Pillars & Machinery Silhouettes */}
+          <rect x="570" y="25" width="34" height="240" fill="#ca8a04" opacity="0.85" />
+          <rect x="70" y="70" width="110" height="160" rx="4" fill="#cbd5e1" opacity="0.55" />
+          <rect x="195" y="90" width="85" height="135" rx="4" fill="#94a3b8" opacity="0.6" />
+          <rect x="700" y="130" width="130" height="170" rx="6" fill="#475569" opacity="0.7" />
 
-        {/* Tire in Bay B (Z2) */}
-        <g transform="translate(360, 185)">
-          <ellipse cx="0" cy="0" rx="36" ry="20" fill="#1e293b" stroke="#0f172a" strokeWidth="4" />
-          <ellipse cx="0" cy="0" rx="18" ry="9" fill="#475569" />
-        </g>
+          {/* Giant OTR Tire in Bay A (Z1) */}
+          <g transform="translate(465, 345)">
+            <ellipse cx="0" cy="0" rx="76" ry="44" fill="#1e293b" stroke="#0f172a" strokeWidth="6" />
+            <ellipse cx="0" cy="0" rx="44" ry="24" fill="#475569" />
+            <ellipse cx="0" cy="0" rx="22" ry="11" fill="#1e293b" />
+          </g>
 
-        {/* Equipment in Support Area (Z3) */}
-        <g transform="translate(765, 325)">
-          <rect x="-45" y="-50" width="90" height="100" rx="6" fill="#334155" opacity="0.7" />
-          <circle cx="0" cy="0" r="22" fill="#0f172a" opacity="0.6" />
-        </g>
-      </svg>
+          {/* Tire in Bay B (Z2) */}
+          <g transform="translate(360, 185)">
+            <ellipse cx="0" cy="0" rx="36" ry="20" fill="#1e293b" stroke="#0f172a" strokeWidth="4" />
+            <ellipse cx="0" cy="0" rx="18" ry="9" fill="#475569" />
+          </g>
+
+          {/* Equipment in Support Area (Z3) */}
+          <g transform="translate(765, 325)">
+            <rect x="-45" y="-50" width="90" height="100" rx="6" fill="#334155" opacity="0.7" />
+            <circle cx="0" cy="0" r="22" fill="#0f172a" opacity="0.6" />
+          </g>
+        </svg>
+      )}
 
       {/* Camera Timestamp Overlay */}
       <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-slate-950/75 text-white font-mono text-[11px] tracking-wide pointer-events-none">

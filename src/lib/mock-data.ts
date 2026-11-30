@@ -58,6 +58,7 @@ export const DEFAULT_CAMERAS: CameraFeed[] = [
     location: "Repair Workshop",
     status: "online",
     streamType: "simulation",
+    streamUrl: "/video/cctv-workshop-2.mp4",
   },
   {
     id: "cctv-02",

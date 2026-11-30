@@ -114,6 +114,7 @@ export default function ZonaWorkshopPage() {
             <CctvCanvas
               cameraId="cctv-01"
               cameraName="CCTV 01"
+              streamUrl="/video/cctv-workshop-2.mp4"
               zones={zones.filter((z) => z.cameraId === "cctv-01")}
               detections={detectionsByCamera["cctv-01"] ?? []}
               confidenceThreshold={activeModel.confidenceThreshold}

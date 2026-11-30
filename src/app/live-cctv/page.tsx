@@ -89,6 +89,7 @@ export default function LiveCctvPage() {
                   <CctvCanvas
                     cameraId={cam.id}
                     cameraName={cam.name}
+                    streamUrl={cam.streamUrl}
                     zones={camZones}
                     detections={camDetections}
                     confidenceThreshold={activeModel.confidenceThreshold}

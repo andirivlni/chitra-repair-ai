@@ -246,6 +246,7 @@ export default function OverviewPage() {
               <CctvCanvas
                 cameraId={currentCamera.id}
                 cameraName={currentCamera.name}
+                streamUrl={currentCamera.streamUrl}
                 zones={zones.filter((z) => z.cameraId === currentCamera.id)}
                 detections={cameraDetections}
                 confidenceThreshold={activeModel.confidenceThreshold}
