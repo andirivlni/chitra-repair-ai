@@ -37,11 +37,53 @@ export function CctvCanvas({
   fillContainer = false,
 }: CctvCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [draggingVertex, setDraggingVertex] = useState<{
     zoneId: string;
     index: number;
   } | null>(null);
   const [clockText, setClockText] = useState("12-11-2026 Thu 08:43:11");
+
+  // Real-time track from mod2.pt inference
+  const [timeline, setTimeline] = useState<Array<{ time: number; boxes: DetectionBox[] }>>([]);
+  const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>(detections);
+
+  useEffect(() => {
+    // Load pre-extracted YOLO mod2.pt frame detections
+    fetch("/cctv-detections-track.json")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.timeline) {
+          setTimeline(data.timeline);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleTimeUpdate = () => {
+    if (!videoRef.current || timeline.length === 0) return;
+    const currentTime = videoRef.current.currentTime;
+    
+    // Find closest keyframe in timeline
+    let closest = timeline[0];
+    let minDiff = Math.abs(currentTime - closest.time);
+    for (let i = 1; i < timeline.length; i++) {
+      const diff = Math.abs(currentTime - timeline[i].time);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = timeline[i];
+      }
+    }
+    if (closest && closest.boxes) {
+      setCurrentBoxes(closest.boxes);
+    }
+  };
+
+  useEffect(() => {
+    if (timeline.length === 0) {
+      setCurrentBoxes(detections);
+    }
+  }, [detections, timeline]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -59,7 +101,7 @@ export function CctvCanvas({
     return () => clearInterval(id);
   }, []);
 
-  const visibleDetections = detections.filter(
+  const visibleDetections = (currentBoxes.length > 0 ? currentBoxes : detections).filter(
     (d) => d.confidence >= confidenceThreshold
   );
 
@@ -98,11 +140,13 @@ export function CctvCanvas({
       {/* Video Background (or SVG fallback) */}
       {streamUrl ? (
         <video
+          ref={videoRef}
           src={streamUrl}
           autoPlay
           loop
           muted
           playsInline
+          onTimeUpdate={handleTimeUpdate}
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : (
