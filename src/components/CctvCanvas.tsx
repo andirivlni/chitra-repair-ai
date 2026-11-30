@@ -49,16 +49,31 @@ export function CctvCanvas({
   const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>(detections);
 
   useEffect(() => {
-    // Load pre-extracted YOLO mod2.pt frame detections
-    fetch("/cctv-detections-track.json")
+    // Determine which track JSON to load based on video or camera
+    let trackUrl = "/cctv-detections-track.json";
+    if (streamUrl?.includes("repair-ws-1") || streamUrl?.includes("ws-1") || cameraId === "cctv-01") {
+      trackUrl = "/cctv-detections-track-ws1.json";
+    } else if (
+      streamUrl?.includes("repair-ws-2") ||
+      streamUrl?.includes("ws-2") ||
+      streamUrl?.includes("cctv-workshop-2") ||
+      cameraId === "cctv-02"
+    ) {
+      trackUrl = "/cctv-detections-track-ws2.json";
+    }
+
+    fetch(trackUrl)
       .then((res) => res.json())
       .then((data) => {
         if (data && data.timeline) {
           setTimeline(data.timeline);
+          if (data.timeline.length > 0 && data.timeline[0].boxes) {
+            setCurrentBoxes(data.timeline[0].boxes);
+          }
         }
       })
       .catch(() => {});
-  }, []);
+  }, [cameraId, streamUrl]);
 
   const handleTimeUpdate = () => {
     if (!videoRef.current || timeline.length === 0) return;

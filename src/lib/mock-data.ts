@@ -10,6 +10,7 @@ import {
 } from "@/types/workshop";
 
 export const DEFAULT_ZONES: Zone[] = [
+  // CCTV 01 - Repair WS 1
   {
     id: "z1",
     code: "Z1",
@@ -49,23 +50,64 @@ export const DEFAULT_ZONES: Zone[] = [
       { x: 64, y: 76 },
     ],
   },
+  // CCTV 02 - Repair WS 2
+  {
+    id: "z4",
+    code: "Z1",
+    name: "Repair Bay A",
+    color: "#eab308",
+    cameraId: "cctv-02",
+    points: [
+      { x: 18, y: 84 },
+      { x: 30, y: 50 },
+      { x: 62, y: 52 },
+      { x: 56, y: 88 },
+    ],
+  },
+  {
+    id: "z5",
+    code: "Z2",
+    name: "Repair Bay B",
+    color: "#9333ea",
+    cameraId: "cctv-02",
+    points: [
+      { x: 26, y: 36 },
+      { x: 46, y: 32 },
+      { x: 56, y: 44 },
+      { x: 31, y: 48 },
+    ],
+  },
+  {
+    id: "z6",
+    code: "Z3",
+    name: "Support Area",
+    color: "#06b6d4",
+    cameraId: "cctv-02",
+    points: [
+      { x: 68, y: 34 },
+      { x: 86, y: 36 },
+      { x: 83, y: 80 },
+      { x: 64, y: 76 },
+    ],
+  },
 ];
 
 export const DEFAULT_CAMERAS: CameraFeed[] = [
   {
     id: "cctv-01",
     name: "CCTV 01",
-    location: "Repair Workshop",
+    location: "Repair WS 1",
     status: "online",
     streamType: "simulation",
-    streamUrl: "/video/cctv-workshop-2.mp4",
+    streamUrl: "/video/repair-ws-1.mp4",
   },
   {
     id: "cctv-02",
     name: "CCTV 02",
-    location: "Bay C & Wash Area",
+    location: "Repair WS 2",
     status: "online",
     streamType: "simulation",
+    streamUrl: "/video/repair-ws-2.mp4",
   },
   {
     id: "cctv-03",
@@ -76,10 +118,9 @@ export const DEFAULT_CAMERAS: CameraFeed[] = [
   },
 ];
 
-// Bounding box asli mengikuti posisi pekerja di video cctv workshop 2
+// Bounding box asli mengikuti deteksi mod2.pt pada video REPAIR WS 1 & 2
 export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
   "cctv-01": [
-    // Pekerja 1: Mekanik jongkok berbaju rompi hijau/helm di dekat ban tengah (Repairing)
     {
       id: "det-1",
       trackId: "T-01",
@@ -91,7 +132,6 @@ export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
       w: 4.8,
       h: 12.5,
     },
-    // Pekerja 2: Mekanik berdiri di belakang dekat pilar kuning (Sweeping / Moving Tire)
     {
       id: "det-2",
       trackId: "T-02",
@@ -108,13 +148,24 @@ export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
     {
       id: "det-21",
       trackId: "T-11",
-      zoneId: "z1",
+      zoneId: "z4",
       label: "Repairing",
-      confidence: 0.87,
+      confidence: 0.92,
       x: 57,
-      y: 40,
+      y: 39,
       w: 4.8,
       h: 12.5,
+    },
+    {
+      id: "det-22",
+      trackId: "T-12",
+      zoneId: "z5",
+      label: "Moving Tire",
+      confidence: 0.89,
+      x: 66.5,
+      y: 33,
+      w: 3.8,
+      h: 11.5,
     },
   ],
   "cctv-03": [],

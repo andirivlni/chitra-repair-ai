@@ -8,7 +8,17 @@ import { useWorkshop } from "@/context/WorkshopContext";
 import { DEFAULT_ZONES } from "@/lib/mock-data";
 
 export default function ZonaWorkshopPage() {
-  const { zones, setZones, detectionsByCamera, activeModel } = useWorkshop();
+  const {
+    zones,
+    setZones,
+    cameras,
+    detectionsByCamera,
+    activeModel,
+    selectedCameraId,
+    setSelectedCameraId,
+  } = useWorkshop();
+  const currentCamera =
+    cameras.find((c) => c.id === selectedCameraId) ?? cameras[0];
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(
     zones[0]?.id ?? null
   );
@@ -35,7 +45,7 @@ export default function ZonaWorkshopPage() {
         code: `Z${nextNum}`,
         name: `Area Baru ${nextNum}`,
         color,
-        cameraId: "cctv-01",
+        cameraId: currentCamera.id,
         points: [
           { x: 35, y: 35 },
           { x: 55, y: 35 },
@@ -109,14 +119,36 @@ export default function ZonaWorkshopPage() {
           </div>
         </div>
 
+        {/* Camera Selector Tabs */}
+        <div className="flex items-center gap-2">
+          {cameras.filter(c => c.status === "online").map((cam) => {
+            const isActive = cam.id === currentCamera.id;
+            return (
+              <button
+                key={cam.id}
+                type="button"
+                onClick={() => setSelectedCameraId(cam.id)}
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-[#0b1f3a] text-white shadow-xs"
+                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
+                <span>{cam.name} • {cam.location}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           <div className="xl:col-span-8 bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
             <CctvCanvas
-              cameraId="cctv-01"
-              cameraName="CCTV 01"
-              streamUrl="/video/cctv-workshop-2.mp4"
-              zones={zones.filter((z) => z.cameraId === "cctv-01")}
-              detections={detectionsByCamera["cctv-01"] ?? []}
+              cameraId={currentCamera.id}
+              cameraName={currentCamera.name}
+              streamUrl={currentCamera.streamUrl}
+              zones={zones.filter((z) => z.cameraId === currentCamera.id)}
+              detections={detectionsByCamera[currentCamera.id] ?? []}
               confidenceThreshold={activeModel.confidenceThreshold}
               showZones={true}
               showDetections={true}

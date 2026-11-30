@@ -8,11 +8,14 @@ async function main() {
   // 1. Cameras
   const cctv1 = await prisma.camera.upsert({
     where: { code: "cctv-01" },
-    update: {},
+    update: {
+      name: "CCTV 01",
+      location: "Repair WS 1",
+    },
     create: {
       code: "cctv-01",
       name: "CCTV 01",
-      location: "Repair Workshop",
+      location: "Repair WS 1",
       status: "online",
       streamType: "simulation",
     },
@@ -20,11 +23,15 @@ async function main() {
 
   await prisma.camera.upsert({
     where: { code: "cctv-02" },
-    update: {},
+    update: {
+      name: "CCTV 02",
+      location: "Repair WS 2",
+      status: "online",
+    },
     create: {
       code: "cctv-02",
       name: "CCTV 02",
-      location: "Bay C & Wash Area",
+      location: "Repair WS 2",
       status: "online",
       streamType: "simulation",
     },

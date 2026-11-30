@@ -23,6 +23,7 @@ export default function OverviewPage() {
     activeModel,
     selectedShift,
     selectedCameraId,
+    setSelectedCameraId,
   } = useWorkshop();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -119,10 +120,44 @@ export default function OverviewPage() {
           </div>
         </div>
 
-        {/* Center Live Badge */}
-        <div className="hidden md:flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#6fb43f]/15 border border-[#6fb43f]/40 text-[#a3e635] text-xs font-bold tracking-wider uppercase">
-          <span className="w-2 h-2 rounded-full bg-[#6fb43f] animate-pulse" />
-          <span>AI Vision Live • mod2.pt</span>
+        {/* Center: Camera Switcher Tabs & Live Indicator */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center bg-[#071326]/80 p-1 rounded-lg border border-white/10 text-xs">
+            {cameras
+              .filter((c) => c.status === "online")
+              .map((cam) => {
+                const isActive = cam.id === currentCamera.id;
+                return (
+                  <button
+                    key={cam.id}
+                    type="button"
+                    onClick={() => setSelectedCameraId(cam.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-[#0089b6] text-white shadow-xs"
+                        : "text-slate-400 hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isActive ? "bg-white animate-pulse" : "bg-emerald-400"
+                      }`}
+                    />
+                    <span>
+                      {cam.name} • {cam.location}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+
+          <Link
+            href="/live-cctv"
+            title="Lihat Semua CCTV Bersamaan (Dual View)"
+            className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs text-sky-300 font-semibold transition-colors"
+          >
+            <span>Dual View</span>
+          </Link>
         </div>
 
         {/* Right Info & Actions */}
