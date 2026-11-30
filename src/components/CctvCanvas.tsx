@@ -261,9 +261,10 @@ export function CctvCanvas({
                 <polygon
                   points={ptsStr}
                   fill={zone.color}
-                  fillOpacity={isSelected ? 0.28 : 0.16}
+                  fillOpacity={isSelected ? 0.22 : 0.12}
                   stroke={zone.color}
-                  strokeWidth={isSelected ? 0.75 : 0.5}
+                  strokeWidth={isSelected ? 2 : 1.2}
+                  vectorEffect="non-scaling-stroke"
                   className={isEditingZones ? "cursor-pointer" : ""}
                   onClick={() => isEditingZones && onSelectZone?.(zone.id)}
                 />
@@ -328,76 +329,45 @@ export function CctvCanvas({
             };
             const strokeColor = colorMap[det.label] ?? "#0089b6";
             const tagBg = strokeColor;
-            const tagWidth =
-              det.label === "Repairing"
-                ? 10.5
-                : det.label === "Not Working"
-                ? 12.0
-                : det.label === "Sweeping"
-                ? 10.5
-                : det.label === "Moving Tire"
-                ? 12.5
-                : 11.5;
+            const labelText = `${det.label} ${Math.round(det.confidence * 100)}%`;
+            // Calculate proportional slim tag width
+            const tagWidth = Math.max(6.5, labelText.length * 0.68);
 
             return (
               <g key={det.id} className="pointer-events-none">
-                {/* Clean, authentic YOLO bounding box */}
+                {/* Thin, crisp, non-obtrusive YOLO bounding box */}
                 <rect
                   x={det.x}
                   y={det.y}
                   width={det.w}
                   height={det.h}
                   fill={strokeColor}
-                  fillOpacity={0.12}
+                  fillOpacity={0.05}
                   stroke={strokeColor}
-                  strokeWidth={0.5}
-                  rx={0.3}
+                  strokeWidth={1.2}
+                  vectorEffect="non-scaling-stroke"
+                  rx={0.2}
                 />
 
-                {/* Corner Accents (Industrial CV style) */}
-                <path
-                  d={`M ${det.x} ${det.y + 2} L ${det.x} ${det.y} L ${det.x + 2} ${det.y}`}
-                  stroke={strokeColor}
-                  strokeWidth={0.8}
-                  fill="none"
-                />
-                <path
-                  d={`M ${det.x + det.w - 2} ${det.y} L ${det.x + det.w} ${det.y} L ${det.x + det.w} ${det.y + 2}`}
-                  stroke={strokeColor}
-                  strokeWidth={0.8}
-                  fill="none"
-                />
-                <path
-                  d={`M ${det.x} ${det.y + det.h - 2} L ${det.x} ${det.y + det.h} L ${det.x + 2} ${det.y + det.h}`}
-                  stroke={strokeColor}
-                  strokeWidth={0.8}
-                  fill="none"
-                />
-                <path
-                  d={`M ${det.x + det.w - 2} ${det.y + det.h} L ${det.x + det.w} ${det.y + det.h} L ${det.x + det.w} ${det.y + det.h - 2}`}
-                  stroke={strokeColor}
-                  strokeWidth={0.8}
-                  fill="none"
-                />
-
-                {/* Clean, readable Label Tag directly above bbox */}
+                {/* Sleek, compact label tag directly above bbox */}
                 <rect
                   x={det.x}
-                  y={Math.max(1, det.y - 3.8)}
+                  y={Math.max(0.5, det.y - 2.5)}
                   width={tagWidth}
-                  height={3.6}
-                  rx={0.5}
+                  height={2.2}
+                  rx={0.4}
                   fill={tagBg}
+                  fillOpacity={0.92}
                 />
                 <text
-                  x={det.x + 0.8}
-                  y={Math.max(3.5, det.y - 1.3)}
-                  fontSize="2.0"
-                  fontWeight="700"
+                  x={det.x + 0.6}
+                  y={Math.max(2.1, det.y - 0.8)}
+                  fontSize="1.25"
+                  fontWeight="600"
                   fill="#ffffff"
                   letterSpacing="0.02em"
                 >
-                  {det.label} {Math.round(det.confidence * 100)}%
+                  {labelText}
                 </text>
               </g>
             );
