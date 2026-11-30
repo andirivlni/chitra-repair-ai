@@ -76,55 +76,32 @@ export const DEFAULT_CAMERAS: CameraFeed[] = [
   },
 ];
 
-// Clean, realistic detection positions (no overlapping boxes)
+// Bounding box asli mengikuti posisi pekerja di video cctv workshop 2
 export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
   "cctv-01": [
-    // Bay A - 2 Technicians working on giant tire
+    // Pekerja 1: Mekanik jongkok berbaju rompi hijau/helm di dekat ban tengah (Repairing)
     {
       id: "det-1",
       trackId: "T-01",
       zoneId: "z1",
       label: "Repairing",
       confidence: 0.94,
-      x: 34,
-      y: 56,
-      w: 6,
-      h: 15,
+      x: 57,
+      y: 39,
+      w: 4.8,
+      h: 12.5,
     },
+    // Pekerja 2: Mekanik berdiri di belakang dekat pilar kuning (Sweeping / Moving Tire)
     {
       id: "det-2",
       trackId: "T-02",
-      zoneId: "z1",
-      label: "Repairing",
-      confidence: 0.91,
-      x: 48,
-      y: 58,
-      w: 6,
-      h: 15,
-    },
-    // Bay B - 1 Technician inspecting tire
-    {
-      id: "det-3",
-      trackId: "T-03",
       zoneId: "z2",
-      label: "Repairing",
+      label: "Moving Tire",
       confidence: 0.88,
-      x: 38,
+      x: 66.5,
       y: 33,
-      w: 5,
-      h: 12,
-    },
-    // Support Area - 1 Technician standing by tools
-    {
-      id: "det-4",
-      trackId: "T-04",
-      zoneId: "z3",
-      label: "Not Repairing",
-      confidence: 0.82,
-      x: 74,
-      y: 44,
-      w: 5,
-      h: 13,
+      w: 3.8,
+      h: 11.5,
     },
   ],
   "cctv-02": [
@@ -134,10 +111,10 @@ export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
       zoneId: "z1",
       label: "Repairing",
       confidence: 0.87,
-      x: 35,
-      y: 52,
-      w: 6,
-      h: 14,
+      x: 57,
+      y: 40,
+      w: 4.8,
+      h: 12.5,
     },
   ],
   "cctv-03": [],

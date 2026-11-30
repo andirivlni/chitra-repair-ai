@@ -282,50 +282,58 @@ export function CctvCanvas({
 
             return (
               <g key={det.id} className="pointer-events-none">
-                {/* Thin, clean bounding box */}
+                {/* Clean, authentic YOLO bounding box */}
                 <rect
                   x={det.x}
                   y={det.y}
                   width={det.w}
                   height={det.h}
                   fill={strokeColor}
-                  fillOpacity={0.08}
+                  fillOpacity={0.12}
                   stroke={strokeColor}
-                  strokeWidth={0.35}
-                  rx={0.6}
+                  strokeWidth={0.5}
+                  rx={0.3}
                 />
 
-                {/* Minimalist person dot marker */}
-                <circle
-                  cx={det.x + det.w / 2}
-                  cy={det.y + det.h * 0.22}
-                  r={det.w * 0.18}
-                  fill="#ffffff"
-                  fillOpacity={0.85}
+                {/* Corner Accents (Industrial CV style) */}
+                <path
+                  d={`M ${det.x} ${det.y + 2} L ${det.x} ${det.y} L ${det.x + 2} ${det.y}`}
+                  stroke={strokeColor}
+                  strokeWidth={0.8}
+                  fill="none"
                 />
-                <rect
-                  x={det.x + det.w * 0.22}
-                  y={det.y + det.h * 0.42}
-                  width={det.w * 0.56}
-                  height={det.h * 0.48}
-                  rx={0.6}
-                  fill="#ffffff"
-                  fillOpacity={0.7}
+                <path
+                  d={`M ${det.x + det.w - 2} ${det.y} L ${det.x + det.w} ${det.y} L ${det.x + det.w} ${det.y + 2}`}
+                  stroke={strokeColor}
+                  strokeWidth={0.8}
+                  fill="none"
+                />
+                <path
+                  d={`M ${det.x} ${det.y + det.h - 2} L ${det.x} ${det.y + det.h} L ${det.x + 2} ${det.y + det.h}`}
+                  stroke={strokeColor}
+                  strokeWidth={0.8}
+                  fill="none"
+                />
+                <path
+                  d={`M ${det.x + det.w - 2} ${det.y + det.h} L ${det.x + det.w} ${det.y + det.h} L ${det.x + det.w} ${det.y + det.h - 2}`}
+                  stroke={strokeColor}
+                  strokeWidth={0.8}
+                  fill="none"
                 />
 
-                {/* Clean, readable Label Tag without overlap */}
+                {/* Clean, readable Label Tag directly above bbox */}
                 <rect
                   x={det.x}
-                  y={Math.max(1, det.y - 3.4)}
+                  y={Math.max(1, det.y - 3.8)}
                   width={tagWidth}
-                  height={3.2}
-                  rx={0.6}
+                  height={3.6}
+                  rx={0.5}
                   fill={tagBg}
                 />
                 <text
                   x={det.x + 0.8}
-                  y={Math.max(3.2, det.y - 1.2)}
-                  fontSize="1.8"
+                  y={Math.max(3.5, det.y - 1.3)}
+                  fontSize="2.0"
                   fontWeight="700"
                   fill="#ffffff"
                   letterSpacing="0.02em"

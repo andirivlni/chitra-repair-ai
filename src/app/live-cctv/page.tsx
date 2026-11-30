@@ -8,7 +8,7 @@ import { useWorkshop } from "@/context/WorkshopContext";
 
 export default function LiveCctvPage() {
   const { cameras, zones, detectionsByCamera, activeModel } = useWorkshop();
-  const [showZones, setShowZones] = useState(true);
+  const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
 
   return (

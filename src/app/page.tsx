@@ -34,7 +34,7 @@ export default function OverviewPage() {
     setSelectedCameraId,
   } = useWorkshop();
 
-  const [showZones, setShowZones] = useState(true);
+  const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
   const [isEditingZones, setIsEditingZones] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);

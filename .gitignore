@@ -46,3 +46,8 @@ Setting/
 .env*
 !.env.example
 
+
+*.mp4
+video/
+public/video/
+
