@@ -106,7 +106,13 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     } else {
       setZones(storedZones);
     }
-    setModels(readStored(STORAGE_KEYS.models, DEFAULT_MODELS));
+    const storedModels = readStored<AIModelConfig[]>(STORAGE_KEYS.models, DEFAULT_MODELS);
+    const fixedModels = storedModels.map((m) =>
+      m.id === "model-mod2" && m.confidenceThreshold > 0.45
+        ? { ...m, confidenceThreshold: 0.35 }
+        : m
+    );
+    setModels(fixedModels);
     setSettings(readStored(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
     setHydrated(true);
   }, []);
