@@ -249,13 +249,26 @@ export const DEFAULT_EVENTS: DetectionEvent[] = [
 
 export const DEFAULT_MODELS: AIModelConfig[] = [
   {
+    id: "model-mod2",
+    name: "YOLO Workshop Activity (mod2.pt)",
+    version: "2.0.0",
+    source: "Afi Vision",
+    classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
+    confidenceThreshold: 0.7,
+    active: true,
+    uploadedAt: "2026-11-30 08:35",
+    workflowName: "Workshop Activity 4-Class YOLO",
+    endpointUrl: "/api/events",
+    fileName: "mod2.pt",
+  },
+  {
     id: "model-v1",
     name: "Repair Activity v1.0",
     version: "1.0.0",
     source: "Afi Vision",
     classes: ["Repairing", "Not Repairing"],
     confidenceThreshold: 0.7,
-    active: true,
+    active: false,
     uploadedAt: "2026-11-10 09:15",
     workflowName: "Workshop Repair Multi-Zone + Timer",
     endpointUrl: "/api/events",

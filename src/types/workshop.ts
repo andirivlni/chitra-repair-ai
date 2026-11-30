@@ -1,4 +1,9 @@
-export type ActivityClass = "Repairing" | "Not Repairing";
+export type ActivityClass =
+  | "Repairing"
+  | "Not Working"
+  | "Sweeping"
+  | "Moving Tire"
+  | "Not Repairing";
 
 export type ShiftOption = "Shift 1" | "Shift 2" | "Shift 3";
 

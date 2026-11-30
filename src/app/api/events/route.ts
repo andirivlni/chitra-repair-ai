@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         {
           ok: false,
           error:
-            "Payload tidak valid. Wajib menyertakan label ('Repairing' | 'Not Repairing') dan confidence.",
+            "Payload tidak valid. Wajib menyertakan label ('Repairing' | 'Not Working' | 'Sweeping' | 'Moving Tire') dan confidence.",
         },
         { status: 400 }
       );

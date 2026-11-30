@@ -32,7 +32,7 @@ export default function CvConfigPage() {
   const [engineLatency, setEngineLatency] = useState<number | null>(null);
 
   // Model & Detection Parameters (from cv-engine)
-  const [selectedEngineModel, setSelectedEngineModel] = useState("yolo11n.pt");
+  const [selectedEngineModel, setSelectedEngineModel] = useState("mod2.pt");
   const [confThreshold, setConfThreshold] = useState(0.5);
   const [iouThreshold, setIouThreshold] = useState(0.45);
   const [inputResolution, setInputResolution] = useState("640x640");
@@ -209,11 +209,11 @@ export default function CvConfigPage() {
                     onChange={(e) => setSelectedEngineModel(e.target.value)}
                     className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-white font-medium text-slate-800 outline-none cursor-pointer"
                   >
-                    <option value="yolo11n.pt">yolo11n.pt (Nano - Super Cepat)</option>
+                    <option value="mod2.pt">mod2.pt (Model Workshop 4-Class - Aktif)</option>
+                    <option value="yolo11n.pt">yolo11n.pt (Nano - General)</option>
                     <option value="yolo26n.pt">yolo26n.pt (Next-Gen Detection)</option>
                     <option value="yolo26n-seg.pt">yolo26n-seg.pt (Instance Segmentation)</option>
                     <option value="yolo26n-pose.pt">yolo26n-pose.pt (Pose Keypoint Mekanik)</option>
-                    <option value="custom_repair.onnx">custom_repair.onnx (Afi Vision Export)</option>
                   </select>
                 </div>
 

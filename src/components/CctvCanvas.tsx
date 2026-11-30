@@ -247,9 +247,26 @@ export function CctvCanvas({
         {/* Detection Bounding Boxes */}
         {showDetections &&
           visibleDetections.map((det) => {
-            const isRepairing = det.label === "Repairing";
-            const strokeColor = isRepairing ? "#0089b6" : "#0d9488";
-            const tagBg = isRepairing ? "#0089b6" : "#0d9488";
+            const colorMap: Record<string, string> = {
+              Repairing: "#0089b6",
+              "Not Working": "#ef4444",
+              Sweeping: "#eab308",
+              "Moving Tire": "#8b5cf6",
+              "Not Repairing": "#0d9488",
+            };
+            const strokeColor = colorMap[det.label] ?? "#0089b6";
+            const tagBg = strokeColor;
+            const tagWidth =
+              det.label === "Repairing"
+                ? 10.5
+                : det.label === "Not Working"
+                ? 12.0
+                : det.label === "Sweeping"
+                ? 10.5
+                : det.label === "Moving Tire"
+                ? 12.5
+                : 11.5;
+
             return (
               <g key={det.id} className="pointer-events-none">
                 {/* Thin, clean bounding box */}
@@ -287,7 +304,7 @@ export function CctvCanvas({
                 <rect
                   x={det.x}
                   y={Math.max(1, det.y - 3.4)}
-                  width={isRepairing ? 10.5 : 12.5}
+                  width={tagWidth}
                   height={3.2}
                   rx={0.6}
                   fill={tagBg}
@@ -310,17 +327,25 @@ export function CctvCanvas({
       {/* Bottom Legend Bar */}
       {!compact && (
         <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-slate-950/80 backdrop-blur-sm text-xs text-white pointer-events-none">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <span className="text-slate-300 font-medium">
-              Legenda Kelas Deteksi (AI):
+              Legenda Kelas (mod2.pt):
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-2.5 rounded-sm bg-[#1d4ed8]" />
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2 rounded-xs bg-[#0089b6]" />
               Repairing
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-2.5 rounded-sm bg-[#0d9488]" />
-              Not Repairing
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2 rounded-xs bg-[#ef4444]" />
+              Not Working
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2 rounded-xs bg-[#eab308]" />
+              Sweeping
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2 rounded-xs bg-[#8b5cf6]" />
+              Moving Tire
             </span>
           </div>
 
