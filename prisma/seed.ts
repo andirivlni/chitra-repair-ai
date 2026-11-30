@@ -37,16 +37,9 @@ async function main() {
     },
   });
 
-  await prisma.camera.upsert({
+  // Delete CCTV 03 if exists in DB
+  await prisma.camera.deleteMany({
     where: { code: "cctv-03" },
-    update: {},
-    create: {
-      code: "cctv-03",
-      name: "CCTV 03",
-      location: "Tire Storage & Staging",
-      status: "offline",
-      streamType: "simulation",
-    },
   });
 
   // 2. Zones for CCTV 01

@@ -11,17 +11,23 @@ export default function LiveCctvPage() {
   const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
 
+  const activeCameras = cameras.filter((c) => c.id !== "cctv-03");
+
   return (
     <DashboardShell>
       <div className="space-y-4">
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Live CCTV Monitoring
-            </h2>
-            <p className="text-xs text-slate-500">
-              Pantau semua kamera workshop secara bersamaan. Siap dihubungkan
-              ke stream RTSP/WebRTC atau output preview Afi Vision.
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900">
+                Live Dual CCTV Monitoring
+              </h2>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                2 Kamera Aktif
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Pantau CCTV 01 (Repair WS 1) dan CCTV 02 (Repair WS 2) secara bersamaan dengan deteksi AI mod2.pt.
             </p>
           </div>
 
@@ -54,7 +60,7 @@ export default function LiveCctvPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {cameras.map((cam) => {
+          {activeCameras.map((cam) => {
             const camZones = zones.filter((z) => z.cameraId === cam.id);
             const camDetections = detectionsByCamera[cam.id] ?? [];
             return (
@@ -70,7 +76,7 @@ export default function LiveCctvPage() {
                     </span>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                       cam.status === "online"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : "bg-slate-100 text-slate-500 border border-slate-200"

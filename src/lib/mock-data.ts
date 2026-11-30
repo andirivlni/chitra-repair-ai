@@ -109,13 +109,6 @@ export const DEFAULT_CAMERAS: CameraFeed[] = [
     streamType: "simulation",
     streamUrl: "/video/repair-ws-2.mp4",
   },
-  {
-    id: "cctv-03",
-    name: "CCTV 03",
-    location: "Tire Storage & Staging",
-    status: "offline",
-    streamType: "simulation",
-  },
 ];
 
 // Bounding box asli mengikuti deteksi mod2.pt pada video REPAIR WS 1 & 2
@@ -168,7 +161,6 @@ export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
       h: 11.5,
     },
   ],
-  "cctv-03": [],
 };
 
 export const DEFAULT_DURATION_BY_SHIFT: Record<ShiftOption, ZoneDurationSummary[]> = {

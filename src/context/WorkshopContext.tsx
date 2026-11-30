@@ -95,7 +95,8 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
 
   // Hydrate persisted config from localStorage on client mount
   useEffect(() => {
-    const storedZones = readStored<Zone[]>(STORAGE_KEYS.zones, DEFAULT_ZONES);
+    const rawStoredZones = readStored<Zone[]>(STORAGE_KEYS.zones, DEFAULT_ZONES);
+    const storedZones = rawStoredZones.filter((z) => z.cameraId !== "cctv-03");
     const hasCctv2Zones = storedZones.some((z) => z.cameraId === "cctv-02");
     if (!hasCctv2Zones) {
       const merged = [
