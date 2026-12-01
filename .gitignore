@@ -48,6 +48,6 @@ Setting/
 
 
 *.mp4
-video/
-public/video/
+!public/video/*.mp4
+/video/
 
