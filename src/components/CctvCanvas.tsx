@@ -18,6 +18,7 @@ interface CctvCanvasProps {
   onUpdateZonePoints?: (zoneId: string, points: { x: number; y: number }[]) => void;
   compact?: boolean;
   fillContainer?: boolean;
+  onDetectionsChange?: (boxes: DetectionBox[], videoTime?: number) => void;
 }
 
 export function CctvCanvas({
@@ -35,9 +36,15 @@ export function CctvCanvas({
   onUpdateZonePoints,
   compact = false,
   fillContainer = false,
+  onDetectionsChange,
 }: CctvCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const lastReportedTimeRef = useRef<number | null>(null);
+  const onDetectionsChangeRef = useRef(onDetectionsChange);
+  useEffect(() => {
+    onDetectionsChangeRef.current = onDetectionsChange;
+  }, [onDetectionsChange]);
   const [draggingVertex, setDraggingVertex] = useState<{
     zoneId: string;
     index: number;
@@ -62,17 +69,28 @@ export function CctvCanvas({
       trackUrl = "/cctv-detections-track-ws2.json";
     }
 
+    let cancelled = false;
+    lastReportedTimeRef.current = null;
+
     fetch(trackUrl)
       .then((res) => res.json())
       .then((data) => {
+        if (cancelled) return;
         if (data && data.timeline) {
           setTimeline(data.timeline);
           if (data.timeline.length > 0 && data.timeline[0].boxes) {
-            setCurrentBoxes(data.timeline[0].boxes);
+            const firstBoxes = data.timeline[0].boxes;
+            lastReportedTimeRef.current = data.timeline[0].time;
+            setCurrentBoxes(firstBoxes);
+            onDetectionsChangeRef.current?.(firstBoxes, data.timeline[0].time);
           }
         }
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [cameraId, streamUrl]);
 
   const handleTimeUpdate = () => {
@@ -89,8 +107,10 @@ export function CctvCanvas({
         closest = timeline[i];
       }
     }
-    if (closest && closest.boxes) {
+    if (closest && closest.boxes && closest.time !== lastReportedTimeRef.current) {
+      lastReportedTimeRef.current = closest.time;
       setCurrentBoxes(closest.boxes);
+      onDetectionsChangeRef.current?.(closest.boxes, closest.time);
     }
   };
 
@@ -226,40 +246,28 @@ export function CctvCanvas({
         </svg>
       )}
 
-      {/* Futuristic Enterprise CCTV HUD */}
-      <div className="absolute top-3 left-3 flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-950/80 backdrop-blur-md border border-white/10 text-white font-mono text-[11px] shadow-lg pointer-events-none z-10">
-        <span className="flex items-center gap-1.5 text-rose-400 font-bold tracking-wider text-[10px]">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-          REC
+      {/* CCTV Camera HUD */}
+      <div className="absolute top-2.5 left-2.5 flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/80 text-white font-mono text-[11px] pointer-events-none z-10">
+        <span className="flex items-center gap-1.5 text-rose-400 font-semibold tracking-wider text-[10px]">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+          LIVE
         </span>
-        <span className="h-3 w-px bg-white/20" />
-        <span className="text-slate-200 font-bold">{cameraName}</span>
-        <span className="text-cyan-400 hidden sm:inline">• 1080p 30FPS</span>
+        <span className="h-3 w-px bg-slate-700" />
+        <span className="text-slate-100 font-semibold">{cameraName}</span>
+        <span className="text-slate-400 hidden sm:inline">• 1080p 30fps</span>
         <span className="text-slate-400 hidden md:inline">• {clockText}</span>
       </div>
 
       {isEditingZones ? (
-        <div className="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] shadow-lg pointer-events-none z-10">
+        <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-amber-500 text-slate-950 font-semibold text-[11px] pointer-events-none z-10">
           Mode Edit Zona: Seret titik sudut polygon
         </div>
       ) : (
-        <div className="absolute top-3 right-3 hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950/80 backdrop-blur-md border border-cyan-500/30 text-cyan-300 font-mono text-[11px] shadow-lg pointer-events-none z-10">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>AI VISION • mod2.pt</span>
+        <div className="absolute top-2.5 right-2.5 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/80 text-slate-300 font-mono text-[11px] pointer-events-none z-10">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          <span>Model: mod2.pt</span>
         </div>
       )}
-
-      {/* Industrial Optical Corner Targeting Marks */}
-      <div className="absolute inset-0 pointer-events-none p-2.5 flex flex-col justify-between z-0">
-        <div className="flex justify-between">
-          <div className="w-3.5 h-3.5 border-t border-l border-cyan-400/40" />
-          <div className="w-3.5 h-3.5 border-t border-r border-cyan-400/40" />
-        </div>
-        <div className="flex justify-between">
-          <div className="w-3.5 h-3.5 border-b border-l border-cyan-400/40" />
-          <div className="w-3.5 h-3.5 border-b border-r border-cyan-400/40" />
-        </div>
-      </div>
 
       {/* Interactive SVG Overlay for Zones & Detections */}
       <svg
