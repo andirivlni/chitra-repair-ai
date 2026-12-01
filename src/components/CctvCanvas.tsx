@@ -18,6 +18,8 @@ interface CctvCanvasProps {
   onUpdateZonePoints?: (zoneId: string, points: { x: number; y: number }[]) => void;
   compact?: boolean;
   fillContainer?: boolean;
+  useExternalDetections?: boolean;
+  externalBadge?: string;
   onDetectionsChange?: (boxes: DetectionBox[], videoTime?: number) => void;
 }
 
@@ -110,6 +112,8 @@ export function CctvCanvas({
   onUpdateZonePoints,
   compact = false,
   fillContainer = false,
+  useExternalDetections = false,
+  externalBadge,
   onDetectionsChange,
 }: CctvCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -131,6 +135,8 @@ export function CctvCanvas({
   const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>(detections);
 
   useEffect(() => {
+    if (useExternalDetections) return;
+
     // Determine which track JSON to load based on video or camera
     let trackUrl = "/cctv-detections-track.json";
     if (streamUrl?.includes("repair-ws-1") || streamUrl?.includes("ws-1") || cameraId === "cctv-01") {
@@ -166,7 +172,7 @@ export function CctvCanvas({
     return () => {
       cancelled = true;
     };
-  }, [cameraId, streamUrl]);
+  }, [cameraId, streamUrl, useExternalDetections]);
 
   const syncBoxesToVideo = () => {
     if (!videoRef.current || timeline.length === 0) return;
@@ -190,7 +196,7 @@ export function CctvCanvas({
   };
 
   useEffect(() => {
-    if (timeline.length === 0) return;
+    if (timeline.length === 0 || useExternalDetections) return;
     let rafId = 0;
     const tick = () => {
       syncBoxesToVideo();
@@ -198,13 +204,13 @@ export function CctvCanvas({
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [timeline]);
+  }, [timeline, useExternalDetections]);
 
   useEffect(() => {
-    if (timeline.length === 0) {
+    if (timeline.length === 0 || useExternalDetections) {
       setCurrentBoxes(detections);
     }
-  }, [detections, timeline]);
+  }, [detections, timeline, useExternalDetections]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -222,7 +228,12 @@ export function CctvCanvas({
     return () => clearInterval(id);
   }, []);
 
-  const visibleDetections = (currentBoxes.length > 0 ? currentBoxes : detections).filter(
+  const activeBoxes = useExternalDetections
+    ? detections
+    : currentBoxes.length > 0
+    ? currentBoxes
+    : detections;
+  const visibleDetections = activeBoxes.filter(
     (d) => d.confidence >= confidenceThreshold
   );
 
@@ -258,8 +269,8 @@ export function CctvCanvas({
         fillContainer ? "h-full min-h-[240px]" : "aspect-video"
       }`}
     >
-      {/* Video Background (or SVG fallback) */}
-      {streamUrl ? (
+      {/* Video Background (or SVG fallback / Mobile Telemetry backdrop) */}
+      {streamUrl && !useExternalDetections ? (
         <video
           ref={videoRef}
           src={streamUrl}
@@ -340,7 +351,9 @@ export function CctvCanvas({
         </span>
         <span className="h-3 w-px bg-slate-700" />
         <span className="text-slate-100 font-semibold">{cameraName}</span>
-        <span className="text-slate-400 hidden sm:inline">• 720p 10fps</span>
+        <span className="text-slate-400 hidden sm:inline">
+          {useExternalDetections ? "• Mobile YOLO Feed" : "• 720p 10fps"}
+        </span>
         <span className="text-slate-400 hidden md:inline">• {clockText}</span>
       </div>
 
@@ -351,7 +364,7 @@ export function CctvCanvas({
       ) : (
         <div className="absolute top-2.5 right-2.5 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/80 text-slate-300 font-mono text-[11px] pointer-events-none z-10">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          <span>Model: mod2.pt</span>
+          <span>{externalBadge ?? "Model: mod2.pt"}</span>
         </div>
       )}
 

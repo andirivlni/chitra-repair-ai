@@ -131,3 +131,17 @@ model AIModelConfig {
   fileName            String?
   uploadedAt          DateTime @default(now())
 }
+
+model MobileTelemetry {
+  id         String   @id @default(cuid())
+  cameraCode String   @unique
+  deviceName String   @default("Android YOLO Mobile")
+  boxesJson  String   @default("[]")
+  total      Int      @default(0)
+  repairing  Int      @default(0)
+  movingTire Int      @default(0)
+  sweeping   Int      @default(0)
+  notWorking Int      @default(0)
+  ratio      Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
