@@ -265,7 +265,7 @@ export default function OverviewPage() {
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-emerald-400 font-mono text-[10px]">
-                ONLINE 30FPS
+                ONLINE 10FPS
               </span>
             </div>
           </div>

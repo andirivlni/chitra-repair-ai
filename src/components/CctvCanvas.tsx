@@ -21,6 +21,80 @@ interface CctvCanvasProps {
   onDetectionsChange?: (boxes: DetectionBox[], videoTime?: number) => void;
 }
 
+function getInterpolatedBoxes(
+  timeline: Array<{ time: number; boxes: DetectionBox[] }>,
+  currentTime: number
+): DetectionBox[] {
+  if (timeline.length === 0) return [];
+  if (currentTime <= timeline[0].time) return timeline[0].boxes;
+  const last = timeline[timeline.length - 1];
+  if (currentTime >= last.time) return last.boxes;
+
+  // Binary search for first frame with time > currentTime
+  let lo = 0;
+  let hi = timeline.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeline[mid].time <= currentTime) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  const nextFrame = timeline[lo];
+  const prevFrame = timeline[Math.max(0, lo - 1)];
+  const span = nextFrame.time - prevFrame.time;
+  if (span <= 0.001) return prevFrame.boxes;
+
+  const alpha = Math.max(0, Math.min(1, (currentTime - prevFrame.time) / span));
+  const usedNext = new Set<number>();
+  const result: DetectionBox[] = [];
+
+  for (const box of prevFrame.boxes) {
+    const bx = box.x + box.w / 2;
+    const by = box.y + box.h / 2;
+    let bestIdx = -1;
+    let bestDist = 12; // max 12% screen shift between keyframes
+    for (let j = 0; j < nextFrame.boxes.length; j++) {
+      if (usedNext.has(j)) continue;
+      const nb = nextFrame.boxes[j];
+      if (nb.label !== box.label) continue;
+      const nbx = nb.x + nb.w / 2;
+      const nby = nb.y + nb.h / 2;
+      const dist = Math.hypot(nbx - bx, nby - by);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = j;
+      }
+    }
+
+    if (bestIdx >= 0) {
+      usedNext.add(bestIdx);
+      const nb = nextFrame.boxes[bestIdx];
+      result.push({
+        ...box,
+        x: box.x + (nb.x - box.x) * alpha,
+        y: box.y + (nb.y - box.y) * alpha,
+        w: box.w + (nb.w - box.w) * alpha,
+        h: box.h + (nb.h - box.h) * alpha,
+        confidence: box.confidence + (nb.confidence - box.confidence) * alpha,
+      });
+    } else if (alpha < 0.5) {
+      result.push(box);
+    }
+  }
+
+  if (alpha >= 0.5) {
+    for (let j = 0; j < nextFrame.boxes.length; j++) {
+      if (!usedNext.has(j)) {
+        result.push(nextFrame.boxes[j]);
+      }
+    }
+  }
+
+  return result;
+}
+
 export function CctvCanvas({
   cameraId,
   cameraName,
@@ -41,6 +115,7 @@ export function CctvCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastReportedTimeRef = useRef<number | null>(null);
+  const lastParentNotifyRef = useRef<number>(0);
   const onDetectionsChangeRef = useRef(onDetectionsChange);
   useEffect(() => {
     onDetectionsChangeRef.current = onDetectionsChange;
@@ -93,26 +168,37 @@ export function CctvCanvas({
     };
   }, [cameraId, streamUrl]);
 
-  const handleTimeUpdate = () => {
+  const syncBoxesToVideo = () => {
     if (!videoRef.current || timeline.length === 0) return;
     const currentTime = videoRef.current.currentTime;
-    
-    // Find closest keyframe in timeline
-    let closest = timeline[0];
-    let minDiff = Math.abs(currentTime - closest.time);
-    for (let i = 1; i < timeline.length; i++) {
-      const diff = Math.abs(currentTime - timeline[i].time);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closest = timeline[i];
-      }
+    // Update at ~10 Hz (every 0.09s) matching the 10 FPS video stream
+    if (
+      lastReportedTimeRef.current !== null &&
+      Math.abs(currentTime - lastReportedTimeRef.current) < 0.09
+    ) {
+      return;
     }
-    if (closest && closest.boxes && closest.time !== lastReportedTimeRef.current) {
-      lastReportedTimeRef.current = closest.time;
-      setCurrentBoxes(closest.boxes);
-      onDetectionsChangeRef.current?.(closest.boxes, closest.time);
+    lastReportedTimeRef.current = currentTime;
+    const interpolated = getInterpolatedBoxes(timeline, currentTime);
+    setCurrentBoxes(interpolated);
+
+    const now = performance.now();
+    if (now - lastParentNotifyRef.current >= 400) {
+      lastParentNotifyRef.current = now;
+      onDetectionsChangeRef.current?.(interpolated, currentTime);
     }
   };
+
+  useEffect(() => {
+    if (timeline.length === 0) return;
+    let rafId = 0;
+    const tick = () => {
+      syncBoxesToVideo();
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [timeline]);
 
   useEffect(() => {
     if (timeline.length === 0) {
@@ -181,7 +267,7 @@ export function CctvCanvas({
           loop
           muted
           playsInline
-          onTimeUpdate={handleTimeUpdate}
+          onSeeked={syncBoxesToVideo}
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : (
@@ -254,7 +340,7 @@ export function CctvCanvas({
         </span>
         <span className="h-3 w-px bg-slate-700" />
         <span className="text-slate-100 font-semibold">{cameraName}</span>
-        <span className="text-slate-400 hidden sm:inline">• 1080p 30fps</span>
+        <span className="text-slate-400 hidden sm:inline">• 720p 10fps</span>
         <span className="text-slate-400 hidden md:inline">• {clockText}</span>
       </div>
 
