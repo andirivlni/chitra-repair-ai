@@ -8,18 +8,20 @@ import {
   Camera,
   Eye,
   Layers,
+  LogOut,
   Maximize2,
   Minimize2,
   Radio,
   Scan,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Users,
   X,
 } from "lucide-react";
 import { CctvCanvas } from "@/components/CctvCanvas";
+import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
+import { getRoleLabel } from "@/lib/rbac-shared";
 import { DetectionBox, Zone } from "@/types/workshop";
 
 function isPointInPolygon(
@@ -80,6 +82,7 @@ function getLabelBadgeClasses(label: string): { badge: string; dot: string } {
 }
 
 export default function OverviewPage() {
+  const { user, role, can, canMenu, logout } = useAuth();
   const {
     zones,
     cameras,
@@ -95,13 +98,6 @@ export default function OverviewPage() {
   const [showPip, setShowPip] = useState(true);
   const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
-  const [sourceMode, setSourceMode] = useState<"video" | "mobile">("video");
-  const [mobileStream, setMobileStream] = useState<{
-    active: boolean;
-    deviceName: string | null;
-    boxes: DetectionBox[];
-    updatedAt: string | null;
-  }>({ active: false, deviceName: null, boxes: [], updatedAt: null });
   const [clockText, setClockText] = useState("");
   const [liveFrameDetections, setLiveFrameDetections] = useState<DetectionBox[] | null>(
     null
@@ -127,76 +123,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     setLiveFrameDetections(null);
-  }, [currentCamera.id, sourceMode]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const pollMobile = async () => {
-      try {
-        const res = await fetch(
-          `/api/mobile-telemetry?cameraId=${encodeURIComponent(currentCamera.id)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        if (cancelled || !data.ok) return;
-        const incomingBoxes: DetectionBox[] = Array.isArray(data.boxes)
-          ? data.boxes
-          : [];
-        setMobileStream({
-          active: Boolean(data.active),
-          deviceName: data.deviceName ?? null,
-          boxes: incomingBoxes,
-          updatedAt: data.updatedAt ?? null,
-        });
-
-        if (sourceMode === "mobile" && data.active && incomingBoxes.length > 0) {
-          const sorted = [...incomingBoxes].sort((a, b) => {
-            if (a.label === "Repairing" && b.label !== "Repairing") return -1;
-            if (b.label === "Repairing" && a.label !== "Repairing") return 1;
-            return b.confidence - a.confidence;
-          });
-          const primary = sorted[0];
-          const matchedZone = resolveBoxZone(primary, currentCameraZones);
-          const zoneLabel = matchedZone
-            ? `${matchedZone.code} • ${matchedZone.name}`
-            : `${currentCamera.name} • Live HP`;
-          const signature = `mob|${currentCamera.id}|${zoneLabel}|${primary.label}|${incomingBoxes.length}`;
-          const now = Date.now();
-          if (
-            lastFeedPushRef.current.signature !== signature ||
-            now - lastFeedPushRef.current.ts >= 4000
-          ) {
-            lastFeedPushRef.current = {
-              ts: now,
-              signature,
-              cameraId: currentCamera.id,
-            };
-            const nowStr = new Date().toTimeString().slice(0, 8);
-            setLiveFeedEvents((prev) => [
-              {
-                id: `mob-${now}-${Math.random().toString(36).slice(2, 6)}`,
-                timestamp: nowStr,
-                zoneLabel,
-                label: primary.label,
-              },
-              ...prev.slice(0, 9),
-            ]);
-          }
-        }
-      } catch {
-        // Ignore transient network errors
-      }
-    };
-
-    pollMobile();
-    const intervalMs = sourceMode === "mobile" ? 1200 : 5000;
-    const id = setInterval(pollMobile, intervalMs);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, [currentCamera.id, currentCamera.name, currentCameraZones, sourceMode]);
+  }, [currentCamera.id]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -278,13 +205,9 @@ export default function OverviewPage() {
 
   const cameraDetections = useMemo(() => {
     const raw =
-      sourceMode === "mobile"
-        ? mobileStream.boxes
-        : liveFrameDetections ?? (detectionsByCamera[currentCamera.id] ?? []);
+      liveFrameDetections ?? (detectionsByCamera[currentCamera.id] ?? []);
     return raw.filter((d) => d.confidence >= activeModel.confidenceThreshold);
   }, [
-    sourceMode,
-    mobileStream.boxes,
     liveFrameDetections,
     detectionsByCamera,
     currentCamera.id,
@@ -347,11 +270,7 @@ export default function OverviewPage() {
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-emerald-400 font-mono text-[10px]">
-                {sourceMode === "mobile"
-                  ? mobileStream.active
-                    ? "LIVE HP • SYNCED"
-                    : "LIVE HP • STANDBY"
-                  : "ONLINE 10FPS"}
+                ONLINE 10FPS
               </span>
             </div>
           </div>
@@ -416,25 +335,6 @@ export default function OverviewPage() {
             <span>Deteksi {showDetections ? "ON" : "OFF"}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setSourceMode((m) => (m === "video" ? "mobile" : "video"))
-            }
-            title="Beralih antara Video Rekaman dan Live Kamera HP Android (ultralytics_yolo)"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
-              sourceMode === "mobile"
-                ? "bg-[#6fb43f]/20 text-emerald-300 border-[#6fb43f]/70"
-                : "bg-[#0b0f17] text-slate-300 border-slate-800 hover:text-white hover:border-slate-700"
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>{sourceMode === "mobile" ? "Live HP ON" : "Live HP"}</span>
-            {mobileStream.active && (
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            )}
-          </button>
-
           <Link
             href="/live-cctv"
             title="Lihat Semua CCTV Bersamaan (Dual View)"
@@ -466,13 +366,54 @@ export default function OverviewPage() {
             <span>Zona</span>
           </button>
 
-          <Link
-            href="/cv-config"
-            title="Buka Vision Studio & Pengaturan"
-            className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+          {canMenu("role_permission", "view") ? (
+            <Link
+              href="/role-permission"
+              title="Kelola Role & Permission RBAC"
+              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#6fb43f]" />
+            </Link>
+          ) : null}
+
+          {can("cv:configure") ? (
+            <Link
+              href="/cv-config"
+              title="Buka Vision Studio & Pengaturan"
+              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </Link>
+          ) : (
+            <Link
+              href="/laporan"
+              title="Lihat Laporan Aktivitas"
+              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4" />
+            </Link>
+          )}
+
+          {user && (
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0b0f17] border border-slate-800 text-xs">
+              <span className="text-slate-300 font-medium max-w-[110px] truncate">
+                {user.name}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-[#0089b6]/20 text-sky-300 font-mono text-[10px] font-bold uppercase">
+                {getRoleLabel(role)}
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={logout}
+            title="Logout"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0b0f17] hover:bg-rose-950/70 border border-slate-800 hover:border-rose-700/70 text-slate-300 hover:text-rose-200 text-xs font-medium cursor-pointer transition-colors"
           >
-            <SlidersHorizontal className="w-4 h-4" />
-          </Link>
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Logout</span>
+          </button>
 
           <button
             type="button"
@@ -511,26 +452,11 @@ export default function OverviewPage() {
               showDetections={showDetections}
               compact
               fillContainer
-              useExternalDetections={sourceMode === "mobile"}
-              externalBadge={
-                sourceMode === "mobile"
-                  ? `${mobileStream.deviceName ?? "Android YOLO"} • mod2.tflite`
-                  : undefined
-              }
               onDetectionsChange={handleLiveDetections}
             />
 
-            {/* Status banner when Live HP mode is waiting for Android stream */}
-            {sourceMode === "mobile" && !mobileStream.active && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center z-20 px-4">
-                <div className="px-3.5 py-2 rounded-md bg-slate-950/90 border border-slate-700 text-xs text-slate-300 font-mono">
-                  Menunggu stream dari aplikasi Android Chitra Repair AI ({currentCamera.name})...
-                </div>
-              </div>
-            )}
-
             {/* Picture-in-Picture Thumbnail for Secondary Camera */}
-            {sourceMode === "video" && secondaryCamera && showPip && (
+            {secondaryCamera && showPip && (
               <div
                 onClick={() => setSelectedCameraId(secondaryCamera.id)}
                 title={`Klik untuk beralih ke ${secondaryCamera.name} • ${secondaryCamera.location}`}
@@ -574,7 +500,7 @@ export default function OverviewPage() {
               </div>
             )}
 
-            {sourceMode === "video" && secondaryCamera && !showPip && (
+            {secondaryCamera && !showPip && (
               <button
                 type="button"
                 onClick={() => setShowPip(true)}

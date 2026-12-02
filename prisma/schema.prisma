@@ -145,3 +145,24 @@ model MobileTelemetry {
   ratio      Int      @default(0)
   updatedAt  DateTime @updatedAt
 }
+
+model LoginAttempt {
+  id          String    @id @default(cuid())
+  identifier  String    @unique
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  lastAttempt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model RbacRole {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  description     String   @default("")
+  scope           String   @default("SEMUA SITE")
+  permissionsJson String   @default("{}")
+  isSystem        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}

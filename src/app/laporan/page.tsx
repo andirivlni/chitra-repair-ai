@@ -3,10 +3,12 @@
 import React from "react";
 import { BarChart3, Clock, Download, Info } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
 import { formatDurationID } from "@/lib/mock-data";
 
 export default function LaporanPage() {
+  const { can } = useAuth();
   const { durationByShift, events, selectedShift, selectedDate } =
     useWorkshop();
   const shiftDurations = durationByShift[selectedShift] ?? [];
@@ -43,14 +45,20 @@ export default function LaporanPage() {
               riwayat event deteksi.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export CSV
-          </button>
+          {can("reports:export") ? (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          ) : (
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+              Mode Read-Only (Viewer)
+            </span>
+          )}
         </div>
 
         {/* Visual Bar Breakdown */}

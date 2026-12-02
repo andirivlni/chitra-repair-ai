@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/rbac";
 
 export async function GET() {
+  const guard = await requireAuth(undefined, { menu: "zona", action: "view" });
+  if (!guard.ok) return guard.response;
   try {
     const zonesFromDb = await prisma.zone.findMany({
       include: { camera: true },
@@ -31,6 +34,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await requireAuth(undefined, { menu: "zona", action: "edit" });
+  if (!guard.ok) return guard.response;
+
   try {
     const body = await request.json();
     if (!Array.isArray(body.zones)) {

@@ -5,29 +5,49 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  Building2,
-  Calendar,
   Cpu,
   Eye,
   LayoutDashboard,
   Layers,
+  Lock,
+  LogOut,
   Menu,
   Settings,
+  Shield,
+  ShieldCheck,
   Users,
   Video,
   X,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
-import { ShiftOption } from "@/types/workshop";
+import { getRoleLabel, MenuKey } from "@/lib/rbac-shared";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/live-cctv", label: "Live CCTV", icon: Video },
-  { href: "/zona", label: "Zona Workshop", icon: Layers },
-  { href: "/cv-config", label: "Vision Studio", icon: Eye },
-  { href: "/laporan", label: "Laporan Aktivitas", icon: BarChart3 },
-  { href: "/model-ai", label: "Model AI", icon: Cpu },
-  { href: "/pengaturan", label: "Pengaturan", icon: Settings },
+const NAV_ITEMS: Array<{
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  menuKey: MenuKey;
+}> = [
+  { href: "/", label: "Overview", icon: LayoutDashboard, menuKey: "overview" },
+  { href: "/live-cctv", label: "Live CCTV", icon: Video, menuKey: "live_cctv" },
+  { href: "/zona", label: "Zona Workshop", icon: Layers, menuKey: "zona" },
+  { href: "/cv-config", label: "Vision Studio", icon: Eye, menuKey: "cv_config" },
+  { href: "/laporan", label: "Laporan Aktivitas", icon: BarChart3, menuKey: "laporan" },
+  { href: "/model-ai", label: "Model AI", icon: Cpu, menuKey: "model_ai" },
+  { href: "/pengaturan", label: "Pengaturan", icon: Settings, menuKey: "pengaturan" },
+  {
+    href: "/user-management",
+    label: "User Management",
+    icon: Users,
+    menuKey: "user_management",
+  },
+  {
+    href: "/role-permission",
+    label: "Role & Permission",
+    icon: ShieldCheck,
+    menuKey: "role_permission",
+  },
 ];
 
 export function DashboardShell({
@@ -38,19 +58,18 @@ export function DashboardShell({
   tvFit?: boolean;
 }) {
   const pathname = usePathname();
-  const {
-    settings,
-    selectedShift,
-    setSelectedShift,
-    selectedDate,
-    setSelectedDate,
-    isLive,
-    setIsLive,
-  } = useWorkshop();
+  const { user, role, loading: authLoading, canMenu, logout } = useAuth();
+  const { settings } = useWorkshop();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const currentNav =
-    NAV_ITEMS.find((item) => item.href === pathname)?.label ?? "Overview";
+  const currentItem = NAV_ITEMS.find((item) => item.href === pathname);
+  const currentNav = currentItem?.label ?? "Overview";
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    canMenu(item.menuKey, "view")
+  );
+  const hasRouteAccess = currentItem
+    ? canMenu(currentItem.menuKey, "view")
+    : true;
 
   return (
     <div
@@ -101,7 +120,7 @@ export function DashboardShell({
 
           {/* Navigation */}
           <nav className="px-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const active = pathname === item.href;
               const Icon = item.icon;
               return (
@@ -130,37 +149,32 @@ export function DashboardShell({
           </nav>
         </div>
 
-        {/* Corporate Footer Status */}
-        <div className="p-4 border-t border-white/10 space-y-2.5">
-          <div className="rounded-lg bg-white/5 border border-white/10 p-3 text-xs">
-            <div className="flex items-center justify-between text-slate-300 mb-1">
-              <span className="text-[11px] font-medium text-slate-400">
-                Vision Engine
-              </span>
-              <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
-                  settings.dataMode === "simulation"
-                    ? "text-sky-300"
-                    : "text-[#6fb43f]"
-                }`}
+        {/* Corporate Footer Authenticated User */}
+        {user && (
+          <div className="p-3.5 border-t border-white/10">
+            <div className="rounded-lg bg-white/5 border border-white/10 p-2.5 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-white truncate">
+                  {user.name}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#0089b6]/25 border border-[#0089b6]/40 text-[10px] font-mono font-bold uppercase text-sky-300 shrink-0">
+                  {getRoleLabel(role)}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {user.email}
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/60 text-rose-200 text-[11px] font-semibold cursor-pointer transition-colors"
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    settings.dataMode === "simulation"
-                      ? "bg-sky-400"
-                      : "bg-[#6fb43f]"
-                  }`}
-                />
-                {settings.dataMode === "simulation"
-                  ? "Simulasi"
-                  : "Afi Vision"}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400 truncate">
-              {settings.companyName}
+                <LogOut className="w-3 h-3" />
+                <span>Logout</span>
+              </button>
             </div>
           </div>
-        </div>
+        )}
       </aside>
 
       {/* Main Content Area */}
@@ -194,7 +208,7 @@ export function DashboardShell({
                     }`}
                   >
                     {settings.dataMode === "simulation"
-                      ? "DATA SIMULASI"
+                      ? "MOD2.PT ENGINE"
                       : "AFI VISION LIVE"}
                   </span>
                 </div>
@@ -202,59 +216,6 @@ export function DashboardShell({
                   Operational AI Monitoring • {settings.companyName}
                 </p>
               </div>
-            </div>
-
-            {/* Compact Filter Bar */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                <Building2 className="w-3.5 h-3.5 text-[#0089b6]" />
-                <span>{settings.workshopName}</span>
-              </div>
-
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700">
-                <Users className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={selectedShift}
-                  onChange={(e) =>
-                    setSelectedShift(e.target.value as ShiftOption)
-                  }
-                  className="bg-transparent outline-none cursor-pointer pr-1"
-                  aria-label="Pilih Shift"
-                >
-                  <option value="Shift 1">Shift 1</option>
-                  <option value="Shift 2">Shift 2</option>
-                  <option value="Shift 3">Shift 3</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-transparent outline-none cursor-pointer text-xs"
-                  aria-label="Pilih Tanggal"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsLive(!isLive)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
-                  isLive
-                    ? "bg-[#6fb43f]/10 text-[#4d8427] border-[#6fb43f]/30 hover:bg-[#6fb43f]/20"
-                    : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                }`}
-                title="Klik untuk pause/resume monitoring live"
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isLive ? "bg-[#6fb43f] animate-pulse" : "bg-slate-400"
-                  }`}
-                />
-                <span>{isLive ? "Live" : "Paused"}</span>
-              </button>
             </div>
           </div>
         </header>
@@ -267,7 +228,41 @@ export function DashboardShell({
               : "p-4 lg:p-6 max-w-[1600px]"
           }`}
         >
-          {children}
+          {authLoading ? (
+            <div className="rounded-lg bg-white border border-slate-200 p-8 text-center text-xs text-slate-500 font-mono">
+              Memverifikasi sesi & hak akses RBAC...
+            </div>
+          ) : !hasRouteAccess ? (
+            <div className="max-w-lg mx-auto mt-10 rounded-lg bg-white border border-rose-200 p-6 text-center space-y-3 shadow-xs">
+              <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-slate-900">
+                  403 • Akses Ditolak (RBAC)
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Akun Anda memiliki role{" "}
+                  <span className="font-mono font-bold text-slate-900 uppercase">
+                    {getRoleLabel(role)}
+                  </span>{" "}
+                  dan tidak memiliki izin untuk membuka halaman{" "}
+                  <span className="font-semibold">{currentNav}</span>.
+                </p>
+              </div>
+              <div className="pt-1 flex items-center justify-center gap-2">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white text-xs font-semibold"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Kembali ke Overview</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>
