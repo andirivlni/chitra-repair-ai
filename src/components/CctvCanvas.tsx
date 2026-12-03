@@ -536,10 +536,13 @@ export function CctvCanvas({
             </span>
             {zones.map((z) => (
               <span key={z.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-sm"
-                  style={{ backgroundColor: z.color }}
-                />
+                <svg
+                  className="w-2.5 h-2.5 rounded-sm shrink-0"
+                  viewBox="0 0 10 10"
+                  aria-hidden="true"
+                >
+                  <rect width="10" height="10" rx="2" fill={z.color} />
+                </svg>
                 {z.code}: {z.name}
               </span>
             ))}

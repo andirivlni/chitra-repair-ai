@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 
@@ -19,7 +20,10 @@ export const metadata: Metadata = {
     "AI Activity Monitoring Dashboard untuk produktivitas workshop repair dengan integrasi Computer Vision (Afi Vision).",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Read x-nonce on each request so Next.js dynamically attaches the per-request CSP nonce to framework scripts
+  await headers();
+
   return (
     <html
       lang="id"

@@ -601,42 +601,60 @@ export default function OverviewPage() {
               </span>
             </div>
 
-            <div className="w-full h-2.5 rounded bg-[#0b0f17] border border-slate-800 flex gap-0.5 overflow-hidden">
+            <svg
+              className="w-full h-2.5 rounded bg-[#0b0f17] border border-slate-800 block"
+              viewBox="0 0 100 10"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={`Distribusi aktivitas ${kpis.total} mekanik`}
+            >
               {kpis.total > 0 ? (
-                <>
-                  {kpis.repairing > 0 && (
-                    <div
-                      title={`Repairing: ${kpis.repairing}`}
-                      style={{ width: `${(kpis.repairing / kpis.total) * 100}%` }}
-                      className="h-full bg-[#0089b6] transition-all duration-500"
-                    />
-                  )}
-                  {kpis.movingTire > 0 && (
-                    <div
-                      title={`Moving Tire: ${kpis.movingTire}`}
-                      style={{ width: `${(kpis.movingTire / kpis.total) * 100}%` }}
-                      className="h-full bg-violet-600 transition-all duration-500"
-                    />
-                  )}
-                  {kpis.sweeping > 0 && (
-                    <div
-                      title={`Sweeping: ${kpis.sweeping}`}
-                      style={{ width: `${(kpis.sweeping / kpis.total) * 100}%` }}
-                      className="h-full bg-amber-500 transition-all duration-500"
-                    />
-                  )}
-                  {kpis.notWorking > 0 && (
-                    <div
-                      title={`Idle / Not Working: ${kpis.notWorking}`}
-                      style={{ width: `${(kpis.notWorking / kpis.total) * 100}%` }}
-                      className="h-full bg-rose-600 transition-all duration-500"
-                    />
-                  )}
-                </>
+                (() => {
+                  const wRep = (kpis.repairing / kpis.total) * 100;
+                  const wMov = (kpis.movingTire / kpis.total) * 100;
+                  const wSwp = (kpis.sweeping / kpis.total) * 100;
+                  const wNot = (kpis.notWorking / kpis.total) * 100;
+                  return (
+                    <>
+                      {kpis.repairing > 0 && (
+                        <rect x={0} y={0} width={wRep} height={10} fill="#0089b6">
+                          <title>{`Repairing: ${kpis.repairing}`}</title>
+                        </rect>
+                      )}
+                      {kpis.movingTire > 0 && (
+                        <rect x={wRep} y={0} width={wMov} height={10} fill="#7c3aed">
+                          <title>{`Moving Tire: ${kpis.movingTire}`}</title>
+                        </rect>
+                      )}
+                      {kpis.sweeping > 0 && (
+                        <rect
+                          x={wRep + wMov}
+                          y={0}
+                          width={wSwp}
+                          height={10}
+                          fill="#f59e0b"
+                        >
+                          <title>{`Sweeping: ${kpis.sweeping}`}</title>
+                        </rect>
+                      )}
+                      {kpis.notWorking > 0 && (
+                        <rect
+                          x={wRep + wMov + wSwp}
+                          y={0}
+                          width={wNot}
+                          height={10}
+                          fill="#e11d48"
+                        >
+                          <title>{`Idle / Not Working: ${kpis.notWorking}`}</title>
+                        </rect>
+                      )}
+                    </>
+                  );
+                })()
               ) : (
-                <div className="w-full h-full bg-slate-900" />
+                <rect x={0} y={0} width={100} height={10} fill="#0f172a" />
               )}
-            </div>
+            </svg>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#0b0f17] border border-slate-800">
@@ -709,10 +727,13 @@ export default function OverviewPage() {
                     className="flex items-center justify-between px-3 py-2 rounded-md bg-[#0b0f17] border border-slate-800 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span
+                      <svg
                         className="w-2.5 h-2.5 rounded-xs shrink-0"
-                        style={{ backgroundColor: z.color }}
-                      />
+                        viewBox="0 0 10 10"
+                        aria-hidden="true"
+                      >
+                        <rect width="10" height="10" rx="2" fill={z.color} />
+                      </svg>
                       <span className="font-medium text-slate-200">
                         {z.code} • {z.name}
                       </span>
