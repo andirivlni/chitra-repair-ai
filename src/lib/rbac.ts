@@ -79,9 +79,14 @@ export async function getServerAuthSession() {
   if (!session || !session.user) {
     return null;
   }
-  const role = normalizeRole(
-    (session.user as { role?: string | null }).role
-  );
+  const userObj = session.user as {
+    role?: string | null;
+    approved?: boolean | null;
+  };
+  if (userObj.approved === false) {
+    return null;
+  }
+  const role = normalizeRole(userObj.role);
   return {
     session: session.session,
     user: {

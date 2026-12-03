@@ -86,7 +86,7 @@ export default function ZonaWorkshopPage() {
             <button
               type="button"
               onClick={handleAddZone}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#f18f38] text-white hover:bg-[#d97724] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Tambah Zona
@@ -130,7 +130,7 @@ export default function ZonaWorkshopPage() {
                 onClick={() => setSelectedCameraId(cam.id)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? "bg-[#0b1f3a] text-white shadow-xs"
+                    ? "bg-[#16191e] text-white shadow-xs"
                     : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -174,7 +174,7 @@ export default function ZonaWorkshopPage() {
                     onClick={() => setSelectedZoneId(zone.id)}
                     className={`p-3 rounded-xl border transition-colors cursor-pointer space-y-2 ${
                       isSelected
-                        ? "border-blue-500 bg-blue-50/40"
+                        ? "border-[#f18f38] bg-orange-50/50"
                         : "border-slate-200 bg-slate-50/60 hover:bg-slate-50"
                     }`}
                   >

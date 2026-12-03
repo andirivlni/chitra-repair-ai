@@ -411,7 +411,7 @@ export default function RolePermissionPage() {
         {/* Page Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-[#0b1f3a] tracking-tight">
+            <h2 className="text-xl font-bold text-[#16191e] tracking-tight">
               Role &amp; Permission
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -421,7 +421,7 @@ export default function RolePermissionPage() {
           </div>
           <div className="flex items-center gap-2">
             {saving && (
-              <span className="px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-medium text-sky-700">
+              <span className="px-2.5 py-1 rounded-md bg-orange-50 border border-orange-200 text-[11px] font-medium text-orange-700">
                 Menyimpan...
               </span>
             )}
@@ -462,7 +462,7 @@ export default function RolePermissionPage() {
                 <button
                   type="button"
                   onClick={() => setShowNewModal(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white text-[11px] font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white text-[11px] font-semibold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>PERAN BARU</span>
@@ -481,7 +481,7 @@ export default function RolePermissionPage() {
                     onClick={() => setSelectedRoleId(roleItem.id)}
                     className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
                       isSelected
-                        ? "bg-[#f0f9ff] border-[#0089b6] shadow-2xs"
+                        ? "bg-[#fff7ed] border-[#f18f38] shadow-2xs"
                         : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70"
                     }`}
                   >
@@ -537,13 +537,13 @@ export default function RolePermissionPage() {
                     </p>
                     <div className="flex items-center gap-3 pt-1">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-600">
-                        <ShieldCheck className="w-3 h-3 text-[#0089b6]" />
+                        <ShieldCheck className="w-3 h-3 text-[#c96c1b]" />
                         {selectedStats.active} dari {selectedStats.total} izin
                         aktif
                       </span>
                       <div className="w-28 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                         <div
-                          className="h-full bg-[#0089b6] transition-all duration-300"
+                          className="h-full bg-[#f18f38] transition-all duration-300"
                           style={{ width: `${selectedStats.percent}%` }}
                         />
                       </div>
@@ -617,7 +617,7 @@ export default function RolePermissionPage() {
                           onClick={() => handlePreset("full")}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#0089b6]" />
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#c96c1b]" />
                           <span>FULL AKSES</span>
                         </button>
                         <button
@@ -664,7 +664,7 @@ export default function RolePermissionPage() {
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Cari menu, resource, atau URL..."
-                          className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#0089b6]"
+                          className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#f18f38]"
                         />
                       </div>
 
@@ -747,7 +747,7 @@ export default function RolePermissionPage() {
                                   [group.id]: !prev[group.id],
                                 }))
                               }
-                              className="w-full px-4 py-2.5 bg-[#f0f9ff] border-b border-slate-200 flex items-center justify-between text-left cursor-pointer"
+                              className="w-full px-4 py-2.5 bg-[#fff7ed] border-b border-slate-200 flex items-center justify-between text-left cursor-pointer"
                             >
                               <div className="flex items-center gap-2.5">
                                 {isCollapsed ? (
@@ -755,7 +755,7 @@ export default function RolePermissionPage() {
                                 ) : (
                                   <ChevronUp className="w-4 h-4 text-slate-500" />
                                 )}
-                                <span className="p-1.5 rounded-md bg-white border border-slate-200 text-[#0089b6]">
+                                <span className="p-1.5 rounded-md bg-white border border-slate-200 text-[#c96c1b]">
                                   <LayoutGrid className="w-3.5 h-3.5" />
                                 </span>
                                 <div>
@@ -843,7 +843,7 @@ export default function RolePermissionPage() {
                                                   )
                                                 }
                                                 aria-label={`${item.label} - ${act}`}
-                                                className="w-4 h-4 rounded border-slate-300 accent-[#0089b6] cursor-pointer"
+                                                className="w-4 h-4 rounded border-slate-300 accent-[#f18f38] cursor-pointer"
                                               />
                                             </td>
                                           ))}
@@ -891,7 +891,7 @@ export default function RolePermissionPage() {
                         placeholder="Nama lengkap"
                         value={newUserName}
                         onChange={(e) => setNewUserName(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                       />
                       <input
                         type="email"
@@ -899,7 +899,7 @@ export default function RolePermissionPage() {
                         placeholder="Email akun"
                         value={newUserEmail}
                         onChange={(e) => setNewUserEmail(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                       />
                       <input
                         type="password"
@@ -908,12 +908,12 @@ export default function RolePermissionPage() {
                         placeholder="Password (min 6)"
                         value={newUserPass}
                         onChange={(e) => setNewUserPass(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                        className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                       />
                       <button
                         type="submit"
                         disabled={saving}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
                         <span>Tambah ke {selectedRole.name}</span>
@@ -993,7 +993,7 @@ export default function RolePermissionPage() {
                               }
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] text-slate-700 cursor-pointer"
                             >
-                              <Plus className="w-3 h-3 text-[#0089b6]" />
+                              <Plus className="w-3 h-3 text-[#c96c1b]" />
                               <span>{u.name}</span>
                               <span className="text-slate-400 font-mono">
                                 ({u.role})
@@ -1038,7 +1038,7 @@ export default function RolePermissionPage() {
                   value={newRoleName}
                   onChange={(e) => setNewRoleName(e.target.value)}
                   placeholder="misal: Workshop Lead WS 1"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -1050,7 +1050,7 @@ export default function RolePermissionPage() {
                   value={newRoleDesc}
                   onChange={(e) => setNewRoleDesc(e.target.value)}
                   placeholder="Ringkasan tanggung jawab dan akses peran..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -1060,7 +1060,7 @@ export default function RolePermissionPage() {
                 <select
                   value={newRoleScope}
                   onChange={(e) => setNewRoleScope(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                 >
                   <option value="SEMUA SITE">SEMUA SITE</option>
                   <option value="REPAIR WS 1">REPAIR WS 1</option>
@@ -1082,7 +1082,7 @@ export default function RolePermissionPage() {
                         | "empty"
                     )
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                 >
                   <option value="viewer">Hanya Lihat (Viewer)</option>
                   <option value="supervisor">Operasional (Supervisor)</option>
@@ -1101,7 +1101,7 @@ export default function RolePermissionPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer"
                 >
                   Simpan Peran
                 </button>

@@ -39,6 +39,11 @@ export const auth = betterAuth({
         defaultValue: "viewer",
         input: false,
       },
+      approved: {
+        type: "boolean",
+        defaultValue: false,
+        input: false,
+      },
     },
   },
 });

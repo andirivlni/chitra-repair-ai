@@ -17,6 +17,7 @@ model User {
   emailVerified Boolean   @default(false)
   image         String?
   role          String    @default("viewer") // "admin" | "supervisor" | "viewer"
+  approved      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]

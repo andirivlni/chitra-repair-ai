@@ -73,7 +73,7 @@ export function DashboardShell({
 
   return (
     <div
-      className={`flex bg-[#f1f5f9] text-slate-900 ${
+      className={`flex bg-zinc-100 text-slate-900 ${
         tvFit ? "min-h-screen lg:h-screen lg:overflow-hidden" : "min-h-screen"
       }`}
     >
@@ -87,23 +87,23 @@ export function DashboardShell({
 
       {/* Corporate Navy Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-56 bg-[#0b1f3a] text-slate-200 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-slate-800 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-56 bg-[#16191e] text-slate-200 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-zinc-800 shrink-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div>
-          {/* Official Chitra Paratama Logo Block */}
-          <div className="bg-white px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          {/* Official RAYIP Logo Block */}
+          <div className="bg-[#17181d] px-4 py-3.5 border-b border-zinc-800 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
               <img
-                src="/chitra-logo.png"
-                alt="PT Chitra Paratama - Total Tire Solution"
-                className="h-10 w-auto object-contain"
+                src="/rayip-logo.png"
+                alt="RAYIP"
+                className="h-8 w-auto object-contain"
               />
             </Link>
             <button
               type="button"
-              className="lg:hidden p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+              className="lg:hidden p-1.5 rounded-md text-slate-400 hover:bg-slate-800"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Tutup menu"
             >
@@ -114,7 +114,7 @@ export function DashboardShell({
           {/* System Label */}
           <div className="px-4 pt-5 pb-2">
             <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Repair AI Monitoring
+              RAYIP Monitoring
             </div>
           </div>
 
@@ -130,7 +130,7 @@ export function DashboardShell({
                   onClick={() => setMobileMenuOpen(false)}
                   className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-medium transition-all ${
                     active
-                      ? "bg-[#0089b6]/20 text-white font-semibold"
+                      ? "bg-[#f18f38]/20 text-white font-semibold"
                       : "text-slate-300 hover:bg-white/5 hover:text-white"
                   }`}
                 >
@@ -157,7 +157,7 @@ export function DashboardShell({
                 <span className="font-semibold text-white truncate">
                   {user.name}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#0089b6]/25 border border-[#0089b6]/40 text-[10px] font-mono font-bold uppercase text-sky-300 shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-[#f18f38]/25 border border-[#f18f38]/40 text-[10px] font-mono font-bold uppercase text-[#cfb28a] shrink-0">
                   {getRoleLabel(role)}
                 </span>
               </div>
@@ -193,12 +193,12 @@ export function DashboardShell({
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#0089b6]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#c96c1b]">
                     {currentNav}
                   </span>
                   <span className="text-slate-300">/</span>
-                  <h1 className="text-base sm:text-lg font-bold text-[#0b1f3a] tracking-tight">
-                    Workshop Repair Productivity
+                  <h1 className="text-base sm:text-lg font-bold text-[#16191e] tracking-tight">
+                    RAYIP
                   </h1>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border ${
@@ -213,7 +213,7 @@ export function DashboardShell({
                   </span>
                 </div>
                 <p className="text-xs text-slate-500">
-                  Operational AI Monitoring • {settings.companyName}
+                  Workshop Repair Productivity • {settings.companyName}
                 </p>
               </div>
             </div>
@@ -253,7 +253,7 @@ export function DashboardShell({
               <div className="pt-1 flex items-center justify-center gap-2">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold"
                 >
                   <Shield className="w-3.5 h-3.5" />
                   <span>Kembali ke Overview</span>

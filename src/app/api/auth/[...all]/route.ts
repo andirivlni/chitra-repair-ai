@@ -58,6 +58,27 @@ export async function POST(request: NextRequest) {
 
     if (email) {
       if (authResponse.ok) {
+        const userRecord = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, approved: true },
+        });
+        if (userRecord && !userRecord.approved) {
+          await Promise.all([
+            prisma.session
+              .deleteMany({ where: { userId: userRecord.id } })
+              .catch(() => {}),
+            resetLoginAttempts(email),
+          ]);
+          return NextResponse.json(
+            {
+              code: "PENDING_APPROVAL",
+              message:
+                "Akun Anda masih menunggu persetujuan Admin. Silakan hubungi Admin sebelum login.",
+            },
+            { status: 403 }
+          );
+        }
+
         await resetLoginAttempts(email);
         return authResponse;
       }
@@ -95,6 +116,61 @@ export async function POST(request: NextRequest) {
     }
 
     return authResponse;
+  }
+
+  // Require admin approval for public self-registration ("Daftar"):
+  // ensure approved=false and revoke any auto-created session immediately
+  if (pathname.endsWith("/sign-up/email")) {
+    const rawBody = await request.text();
+    let email = "";
+    try {
+      const parsed = JSON.parse(rawBody) as { email?: unknown };
+      if (typeof parsed.email === "string") {
+        email = parsed.email.trim().toLowerCase();
+      }
+    } catch {
+      // Let Better Auth handle invalid JSON payloads
+    }
+
+    const forwardedRequest = new Request(request.url, {
+      method: "POST",
+      headers: request.headers,
+      body: rawBody,
+    });
+    const authResponse = await handler.POST(forwardedRequest);
+
+    if (!authResponse.ok) {
+      return authResponse;
+    }
+
+    if (email) {
+      const createdUser = await prisma.user
+        .update({
+          where: { email },
+          data: { approved: false },
+          select: { id: true },
+        })
+        .catch(() => null);
+
+      if (createdUser) {
+        await prisma.session
+          .deleteMany({ where: { userId: createdUser.id } })
+          .catch(() => {});
+      }
+    }
+
+    const res = NextResponse.json(
+      {
+        ok: true,
+        pendingApproval: true,
+        message:
+          "Pendaftaran berhasil. Akun Anda menunggu persetujuan Admin sebelum dapat login.",
+      },
+      { status: 201 }
+    );
+    res.cookies.delete("better-auth.session_token");
+    res.cookies.delete("__Secure-better-auth.session_token");
+    return res;
   }
 
   // Ensure session is strictly revoked in DB on sign-out

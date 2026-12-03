@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CHITRA | REPAIR AI — Workshop Repair Productivity",
+  title: "RAYIP — Workshop Repair Productivity",
   description:
-    "AI Activity Monitoring Dashboard untuk produktivitas workshop repair dengan integrasi Computer Vision (Afi Vision).",
+    "RAYIP — AI Activity Monitoring Dashboard untuk produktivitas workshop repair dengan integrasi Computer Vision (Afi Vision).",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

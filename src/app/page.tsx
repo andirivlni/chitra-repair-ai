@@ -241,28 +241,28 @@ export default function OverviewPage() {
   };
 
   const gaugeColor =
-    kpis.ratio >= 75 ? "#6fb43f" : kpis.ratio >= 40 ? "#0089b6" : "#d97706";
+    kpis.ratio >= 75 ? "#6fb43f" : kpis.ratio >= 40 ? "#f18f38" : "#d97706";
 
   return (
     <div
       ref={containerRef}
-      className="h-screen w-screen overflow-hidden bg-[#0b0f17] text-slate-100 flex flex-col font-sans select-none"
+      className="h-screen w-screen overflow-hidden bg-[#101216] text-slate-100 flex flex-col font-sans select-none"
     >
       {/* Top Operations Header Bar */}
-      <header className="h-14 px-4 sm:px-5 bg-[#111827] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0 relative z-30">
+      <header className="h-14 px-4 sm:px-5 bg-[#16191e] border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0 relative z-30">
         {/* Brand & Active Camera */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="bg-white px-2.5 py-1 rounded border border-slate-200 flex items-center shrink-0">
+          <div className="bg-[#17181d] px-2.5 py-1 rounded border border-slate-700 flex items-center shrink-0">
             <img
-              src="/chitra-logo.png"
-              alt="Chitra Paratama Logo"
+              src="/rayip-logo.png"
+              alt="RAYIP Logo"
               className="h-6 w-auto object-contain"
             />
           </div>
           <div className="h-6 w-px bg-slate-800 hidden sm:block" />
           <div className="min-w-0">
             <div className="text-sm font-bold text-slate-100 tracking-tight truncate">
-              Workshop Repair Monitoring
+              RAYIP — Workshop Repair Monitoring
             </div>
             <div className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
               <span className="text-slate-300 font-medium">
@@ -278,7 +278,7 @@ export default function OverviewPage() {
 
         {/* Center Controls: Camera Selector + Overlay Toggles + Dual View */}
         <div className="hidden md:flex items-center gap-2">
-          <div className="flex items-center bg-[#0b0f17] p-0.5 rounded-md border border-slate-800 text-xs">
+          <div className="flex items-center bg-[#101216] p-0.5 rounded-md border border-zinc-800 text-xs">
             {cameras
               .filter((c) => c.status === "online")
               .map((cam) => {
@@ -290,7 +290,7 @@ export default function OverviewPage() {
                     onClick={() => setSelectedCameraId(cam.id)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-colors cursor-pointer ${
                       isActive
-                        ? "bg-[#0089b6] text-white"
+                        ? "bg-[#f18f38] text-white"
                         : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
                     }`}
                   >
@@ -313,8 +313,8 @@ export default function OverviewPage() {
             title="Tampilkan atau sembunyikan area zona deteksi"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
               showZones
-                ? "bg-[#0089b6]/20 text-sky-300 border-[#0089b6]/60"
-                : "bg-[#0b0f17] text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700"
+                ? "bg-[#f18f38]/20 text-amber-300 border-[#f18f38]/60"
+                : "bg-[#101216] text-slate-400 border-zinc-800 hover:text-slate-200 hover:border-slate-700"
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -328,7 +328,7 @@ export default function OverviewPage() {
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
               showDetections
                 ? "bg-emerald-950/60 text-emerald-300 border-emerald-700/70"
-                : "bg-[#0b0f17] text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700"
+                : "bg-[#101216] text-slate-400 border-zinc-800 hover:text-slate-200 hover:border-slate-700"
             }`}
           >
             <Scan className="w-3.5 h-3.5" />
@@ -338,7 +338,7 @@ export default function OverviewPage() {
           <Link
             href="/live-cctv"
             title="Lihat Semua CCTV Bersamaan (Dual View)"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0b0f17] hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-xs text-slate-300 font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#101216] hover:bg-slate-800 border border-zinc-800 hover:border-slate-700 text-xs text-slate-300 font-medium transition-colors"
           >
             <Eye className="w-3.5 h-3.5 text-slate-400" />
             <span>Dual View</span>
@@ -358,8 +358,8 @@ export default function OverviewPage() {
             title="Tampilkan atau sembunyikan zona"
             className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer ${
               showZones
-                ? "bg-[#0089b6]/20 text-sky-300 border-[#0089b6]/60"
-                : "bg-[#0b0f17] text-slate-400 border-slate-800"
+                ? "bg-[#f18f38]/20 text-amber-300 border-[#f18f38]/60"
+                : "bg-[#101216] text-slate-400 border-zinc-800"
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -370,7 +370,7 @@ export default function OverviewPage() {
             <Link
               href="/role-permission"
               title="Kelola Role & Permission RBAC"
-              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
               <ShieldCheck className="w-4 h-4 text-[#6fb43f]" />
             </Link>
@@ -380,7 +380,7 @@ export default function OverviewPage() {
             <Link
               href="/cv-config"
               title="Buka Vision Studio & Pengaturan"
-              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
               <SlidersHorizontal className="w-4 h-4" />
             </Link>
@@ -388,18 +388,18 @@ export default function OverviewPage() {
             <Link
               href="/laporan"
               title="Lihat Laporan Aktivitas"
-              className="p-2 rounded-md bg-[#0b0f17] border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
               <ShieldCheck className="w-4 h-4" />
             </Link>
           )}
 
           {user && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0b0f17] border border-slate-800 text-xs">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#101216] border border-zinc-800 text-xs">
               <span className="text-slate-300 font-medium max-w-[110px] truncate">
                 {user.name}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-[#0089b6]/20 text-sky-300 font-mono text-[10px] font-bold uppercase">
+              <span className="px-1.5 py-0.5 rounded bg-[#f18f38]/20 text-amber-300 font-mono text-[10px] font-bold uppercase">
                 {getRoleLabel(role)}
               </span>
             </div>
@@ -409,7 +409,7 @@ export default function OverviewPage() {
             type="button"
             onClick={logout}
             title="Logout"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0b0f17] hover:bg-rose-950/70 border border-slate-800 hover:border-rose-700/70 text-slate-300 hover:text-rose-200 text-xs font-medium cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#101216] hover:bg-rose-950/70 border border-zinc-800 hover:border-rose-700/70 text-slate-300 hover:text-rose-200 text-xs font-medium cursor-pointer transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Logout</span>
@@ -419,7 +419,7 @@ export default function OverviewPage() {
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? "Keluar Fullscreen" : "Layar Penuh (TV)"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white text-xs font-semibold cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold cursor-pointer transition-colors"
           >
             {isFullscreen ? (
               <>
@@ -439,7 +439,7 @@ export default function OverviewPage() {
       {/* Main Workspace */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row p-3 gap-3">
         {/* Left: Primary CCTV Monitor */}
-        <div className="flex-1 min-h-0 bg-black rounded-lg border border-slate-800 overflow-hidden relative flex flex-col">
+        <div className="flex-1 min-h-0 bg-black rounded-lg border border-zinc-800 overflow-hidden relative flex flex-col">
           <div className="relative w-full h-full">
             <CctvCanvas
               cameraId={currentCamera.id}
@@ -492,7 +492,7 @@ export default function OverviewPage() {
 
                 <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between text-[11px] font-semibold text-white">
                   <span className="truncate">{secondaryCamera.location}</span>
-                  <span className="text-[10px] font-mono text-slate-200 bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700 flex items-center gap-1 group-hover:bg-[#0089b6] group-hover:border-[#0089b6] transition-colors">
+                  <span className="text-[10px] font-mono text-slate-200 bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700 flex items-center gap-1 group-hover:bg-[#f18f38] group-hover:border-[#f18f38] transition-colors">
                     <ArrowRightLeft className="w-2.5 h-2.5" />
                     <span>SWAP</span>
                   </span>
@@ -517,10 +517,10 @@ export default function OverviewPage() {
         {/* Right: Operations Telemetry Sidebar */}
         <div className="w-full lg:w-88 xl:w-96 shrink-0 flex flex-col justify-between gap-2.5 overflow-y-auto pr-0.5">
           {/* Card 1: Efisiensi Workshop */}
-          <div className="rounded-lg bg-[#111827] border border-slate-800 p-4">
+          <div className="rounded-lg bg-[#16191e] border border-zinc-800 p-4">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-2 text-slate-200">
-                <Activity className="w-4 h-4 text-[#0089b6]" />
+                <Activity className="w-4 h-4 text-[#f18f38]" />
                 Efisiensi Workshop
               </span>
               <span className="text-[11px] font-mono text-slate-400">
@@ -571,7 +571,7 @@ export default function OverviewPage() {
                         ? "bg-slate-500"
                         : kpis.ratio >= 75
                         ? "bg-[#6fb43f]"
-                        : "bg-amber-500"
+                        : "bg-teal-500"
                     }`}
                   />
                   <span>
@@ -590,19 +590,19 @@ export default function OverviewPage() {
           </div>
 
           {/* Card 2: Distribusi Kerja */}
-          <div className="rounded-lg bg-[#111827] border border-slate-800 p-4 space-y-3">
+          <div className="rounded-lg bg-[#16191e] border border-zinc-800 p-4 space-y-3">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-2 text-slate-200">
-                <Users className="w-4 h-4 text-[#0089b6]" />
+                <Users className="w-4 h-4 text-[#f18f38]" />
                 Distribusi Kerja
               </span>
-              <span className="text-xs font-mono font-semibold text-slate-200 bg-[#0b0f17] px-2 py-0.5 rounded border border-slate-800">
+              <span className="text-xs font-mono font-semibold text-slate-200 bg-[#101216] px-2 py-0.5 rounded border border-zinc-800">
                 {kpis.total} Mekanik
               </span>
             </div>
 
             <svg
-              className="w-full h-2.5 rounded bg-[#0b0f17] border border-slate-800 block"
+              className="w-full h-2.5 rounded bg-[#101216] border border-zinc-800 block"
               viewBox="0 0 100 10"
               preserveAspectRatio="none"
               role="img"
@@ -657,7 +657,7 @@ export default function OverviewPage() {
             </svg>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#0b0f17] border border-slate-800">
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#101216] border border-zinc-800">
                 <span className="flex items-center gap-1.5 text-slate-300 text-[11px]">
                   <span className="w-2 h-2 rounded-xs bg-[#0089b6]" />
                   Repairing
@@ -666,7 +666,7 @@ export default function OverviewPage() {
                   {kpis.repairing}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#0b0f17] border border-slate-800">
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#101216] border border-zinc-800">
                 <span className="flex items-center gap-1.5 text-slate-300 text-[11px]">
                   <span className="w-2 h-2 rounded-xs bg-violet-500" />
                   Moving Tire
@@ -675,7 +675,7 @@ export default function OverviewPage() {
                   {kpis.movingTire}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#0b0f17] border border-slate-800">
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#101216] border border-zinc-800">
                 <span className="flex items-center gap-1.5 text-slate-300 text-[11px]">
                   <span className="w-2 h-2 rounded-xs bg-amber-500" />
                   Sweeping
@@ -684,7 +684,7 @@ export default function OverviewPage() {
                   {kpis.sweeping}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#0b0f17] border border-slate-800">
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#101216] border border-zinc-800">
                 <span className="flex items-center gap-1.5 text-slate-300 text-[11px]">
                   <span className="w-2 h-2 rounded-xs bg-rose-500" />
                   Not Working
@@ -697,7 +697,7 @@ export default function OverviewPage() {
           </div>
 
           {/* Card 3: Okupansi Area */}
-          <div className="rounded-lg bg-[#111827] border border-slate-800 p-4 space-y-2.5">
+          <div className="rounded-lg bg-[#16191e] border border-zinc-800 p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-2 text-slate-200">
                 <ShieldCheck className="w-4 h-4 text-[#6fb43f]" />
@@ -724,7 +724,7 @@ export default function OverviewPage() {
                 return (
                   <div
                     key={z.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-md bg-[#0b0f17] border border-slate-800 text-xs"
+                    className="flex items-center justify-between px-3 py-2 rounded-md bg-[#101216] border border-zinc-800 text-xs"
                   >
                     <div className="flex items-center gap-2">
                       <svg
@@ -757,7 +757,7 @@ export default function OverviewPage() {
           </div>
 
           {/* Card 4: Live Detection Feed */}
-          <div className="rounded-lg bg-[#111827] border border-slate-800 p-3.5 space-y-2">
+          <div className="rounded-lg bg-[#16191e] border border-zinc-800 p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-2 text-slate-200">
                 <Radio className="w-3.5 h-3.5 text-emerald-500" />
@@ -771,7 +771,7 @@ export default function OverviewPage() {
                 return (
                   <div
                     key={evt.id}
-                    className="flex items-center justify-between py-1.5 px-2.5 rounded-md bg-[#0b0f17] text-[11px] font-mono border border-slate-800"
+                    className="flex items-center justify-between py-1.5 px-2.5 rounded-md bg-[#101216] text-[11px] font-mono border border-zinc-800"
                   >
                     <div className="flex items-center gap-2 truncate">
                       <span className="text-slate-500">[{evt.timestamp}]</span>
@@ -793,7 +793,7 @@ export default function OverviewPage() {
       </div>
 
       {/* Bottom Status Bar */}
-      <footer className="h-8 px-4 sm:px-5 bg-[#111827] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 shrink-0 relative z-30 font-mono">
+      <footer className="h-8 px-4 sm:px-5 bg-[#16191e] border-t border-zinc-800 flex items-center justify-between text-xs text-slate-400 shrink-0 relative z-30 font-mono">
         <div className="flex items-center gap-2.5 truncate">
           <span className="text-slate-300 font-semibold">DETEKSI TERBARU:</span>
           <span className="text-slate-400">[{latestEvent.timestamp}]</span>
@@ -806,7 +806,7 @@ export default function OverviewPage() {
         <div className="text-[11px] text-slate-500 hidden sm:flex items-center gap-3">
           <span>Model: mod2.pt (4 Classes)</span>
           <span>|</span>
-          <span>PT CHITRA PARATAMA — TOTAL TIRE SOLUTION</span>
+          <span>RAYIP • PT CHITRA PARATAMA</span>
         </div>
       </footer>
     </div>

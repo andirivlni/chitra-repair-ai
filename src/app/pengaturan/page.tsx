@@ -171,7 +171,7 @@ export default function PengaturanPage() {
                 onChange={(e) =>
                   updateSettings({ companyName: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
               />
             </div>
 
@@ -185,7 +185,7 @@ export default function PengaturanPage() {
                 onChange={(e) =>
                   updateSettings({ workshopName: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
               />
             </div>
           </div>
@@ -200,7 +200,7 @@ export default function PengaturanPage() {
                 onClick={() => updateSettings({ dataMode: "simulation" })}
                 className={`p-3 rounded-xl border text-left cursor-pointer ${
                   settings.dataMode === "simulation"
-                    ? "border-blue-500 bg-blue-50/50"
+                    ? "border-[#f18f38] bg-orange-50/50"
                     : "border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -238,7 +238,7 @@ export default function PengaturanPage() {
           <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Shield className="w-4 h-4 text-[#0089b6]" />
+                <Shield className="w-4 h-4 text-[#c96c1b]" />
                 <span>Manajemen Akun & RBAC</span>
               </div>
               <div className="flex items-center gap-2">
@@ -247,7 +247,7 @@ export default function PengaturanPage() {
                 </span>
                 <Link
                   href="/role-permission"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white text-[11px] font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white text-[11px] font-semibold"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Matrix Role & Permission</span>
@@ -271,7 +271,7 @@ export default function PengaturanPage() {
                 placeholder="Nama lengkap"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
               />
               <input
                 type="email"
@@ -279,7 +279,7 @@ export default function PengaturanPage() {
                 placeholder="Email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
               />
               <input
                 type="password"
@@ -288,12 +288,12 @@ export default function PengaturanPage() {
                 placeholder="Password (min 6)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
               />
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as UserRole)}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
               >
                 {roleOptions.map((r) => (
                   <option key={r.slug} value={r.slug}>
@@ -304,7 +304,7 @@ export default function PengaturanPage() {
               <button
                 type="submit"
                 disabled={creating}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer disabled:opacity-50"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>{creating ? "Menyimpan..." : "Tambah Akun"}</span>

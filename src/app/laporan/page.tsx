@@ -49,7 +49,7 @@ export default function LaporanPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#f18f38] text-white hover:bg-[#d97724] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -87,7 +87,7 @@ export default function LaporanPage() {
                     </span>
                     <span className="text-slate-600">
                       Repairing:{" "}
-                      <strong className="text-blue-700">
+                      <strong className="text-[#c96c1b]">
                         {formatDurationID(row.repairingMinutes)}
                       </strong>{" "}
                       ({repairPct}%) • Not Repairing:{" "}
@@ -161,7 +161,7 @@ export default function LaporanPage() {
                       <span
                         className={
                           evt.label === "Repairing"
-                            ? "text-blue-700"
+                            ? "text-[#c96c1b]"
                             : "text-teal-700"
                         }
                       >

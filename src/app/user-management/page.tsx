@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  Clock,
   Edit3,
   KeyRound,
   Lock,
@@ -33,6 +34,7 @@ interface ManagedUserRow {
   email: string;
   role: string;
   roleName: string;
+  approved: boolean;
   failedAttempts: number;
   isLocked: boolean;
   lockedUntil: string | null;
@@ -63,9 +65,9 @@ export default function UserManagementPage() {
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "normal" | "locked">(
-    "all"
-  );
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "normal" | "locked"
+  >("all");
 
   // Create Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -121,8 +123,9 @@ export default function UserManagementPage() {
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (statusFilter === "pending" && u.approved) return false;
       if (statusFilter === "locked" && !u.isLocked) return false;
-      if (statusFilter === "normal" && u.isLocked) return false;
+      if (statusFilter === "normal" && (u.isLocked || !u.approved)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -137,10 +140,11 @@ export default function UserManagementPage() {
 
   const stats = useMemo(() => {
     const total = users.length;
+    const pending = users.filter((u) => !u.approved).length;
     const locked = users.filter((u) => u.isLocked).length;
     const totalSessions = users.reduce((acc, u) => acc + u.activeSessions, 0);
     const activeRoles = new Set(users.map((u) => u.role)).size;
-    return { total, locked, totalSessions, activeRoles };
+    return { total, pending, locked, totalSessions, activeRoles };
   }, [users]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -224,6 +228,23 @@ export default function UserManagementPage() {
         await loadData();
         await refreshSession();
         notify("Role pengguna diperbarui");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApprove = async (userId: string, email: string) => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, approved: true }),
+      });
+      if (res.ok) {
+        await loadData();
+        notify(`Akun ${email} disetujui`);
       }
     } finally {
       setSaving(false);
@@ -333,7 +354,7 @@ export default function UserManagementPage() {
         {/* Header */}
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-[#0b1f3a] tracking-tight">
+            <h2 className="text-lg font-bold text-[#16191e] tracking-tight">
               User Management
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -353,7 +374,7 @@ export default function UserManagementPage() {
               href="/role-permission"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0089b6]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#c96c1b]" />
               <span>Role &amp; Permission</span>
             </Link>
             <button
@@ -371,7 +392,7 @@ export default function UserManagementPage() {
               <button
                 type="button"
                 onClick={() => setShowRoleModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0089b6]/40 bg-[#f0f9ff] hover:bg-sky-100/70 text-[#0089b6] text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#f18f38]/40 bg-[#fff7ed] hover:bg-orange-100/70 text-[#c96c1b] text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah Role</span>
@@ -381,7 +402,7 @@ export default function UserManagementPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah User</span>
@@ -391,18 +412,42 @@ export default function UserManagementPage() {
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Total Akun
               </div>
-              <div className="text-xl font-bold text-[#0b1f3a] mt-0.5 tabular-nums">
+              <div className="text-xl font-bold text-[#16191e] mt-0.5 tabular-nums">
                 {stats.total}
               </div>
             </div>
-            <span className="p-2 rounded-lg bg-[#f0f9ff] border border-[#0089b6]/20 text-[#0089b6]">
+            <span className="p-2 rounded-lg bg-[#fff7ed] border border-[#f18f38]/20 text-[#c96c1b]">
               <Users className="w-4 h-4" />
+            </span>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Menunggu Approve
+              </div>
+              <div
+                className={`text-xl font-bold mt-0.5 tabular-nums ${
+                  stats.pending > 0 ? "text-amber-600" : "text-[#16191e]"
+                }`}
+              >
+                {stats.pending}
+              </div>
+            </div>
+            <span
+              className={`p-2 rounded-lg border ${
+                stats.pending > 0
+                  ? "bg-amber-50 border-amber-200 text-amber-600"
+                  : "bg-slate-50 border-slate-200 text-slate-500"
+              }`}
+            >
+              <Clock className="w-4 h-4" />
             </span>
           </div>
 
@@ -411,11 +456,11 @@ export default function UserManagementPage() {
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Role Terpakai
               </div>
-              <div className="text-xl font-bold text-[#0b1f3a] mt-0.5 tabular-nums">
+              <div className="text-xl font-bold text-[#16191e] mt-0.5 tabular-nums">
                 {stats.activeRoles}
               </div>
             </div>
-            <span className="p-2 rounded-lg bg-[#f0f9ff] border border-[#0089b6]/20 text-[#0089b6]">
+            <span className="p-2 rounded-lg bg-[#fff7ed] border border-[#f18f38]/20 text-[#c96c1b]">
               <Shield className="w-4 h-4" />
             </span>
           </div>
@@ -427,7 +472,7 @@ export default function UserManagementPage() {
               </div>
               <div
                 className={`text-xl font-bold mt-0.5 tabular-nums ${
-                  stats.locked > 0 ? "text-rose-600" : "text-[#0b1f3a]"
+                  stats.locked > 0 ? "text-rose-600" : "text-[#16191e]"
                 }`}
               >
                 {stats.locked}
@@ -475,7 +520,7 @@ export default function UserManagementPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama, email, atau role..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#0089b6]"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#f18f38]"
               />
             </div>
 
@@ -495,11 +540,14 @@ export default function UserManagementPage() {
             <select
               value={statusFilter}
               onChange={(e) =>
-                setStatusFilter(e.target.value as "all" | "normal" | "locked")
+                setStatusFilter(
+                  e.target.value as "all" | "pending" | "normal" | "locked"
+                )
               }
               className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none"
             >
               <option value="all">Semua Status</option>
+              <option value="pending">Menunggu Approve</option>
               <option value="normal">Normal</option>
               <option value="locked">Terkunci (3/3)</option>
             </select>
@@ -542,14 +590,14 @@ export default function UserManagementPage() {
                       <tr key={u.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="w-8 h-8 rounded-full bg-[#0b1f3a] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                            <span className="w-8 h-8 rounded-full bg-[#16191e] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                               {initials || "U"}
                             </span>
                             <div className="min-w-0">
                               <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                                 <span className="truncate">{u.name}</span>
                                 {isSelf && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#f0f9ff] border border-[#0089b6]/30 text-[#0089b6] text-[9px] font-bold uppercase">
+                                  <span className="px-1.5 py-0.5 rounded bg-[#fff7ed] border border-[#f18f38]/30 text-[#c96c1b] text-[9px] font-bold uppercase">
                                     Anda
                                   </span>
                                 )}
@@ -570,7 +618,7 @@ export default function UserManagementPage() {
                                 handleQuickRole(u.id, e.target.value)
                               }
                               aria-label={`Ubah role ${u.email}`}
-                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 font-semibold text-slate-800 cursor-pointer outline-none focus:border-[#0089b6]"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 font-semibold text-slate-800 cursor-pointer outline-none focus:border-[#f18f38]"
                             >
                               {roles.map((r) => (
                                 <option key={r.slug} value={r.slug}>
@@ -589,7 +637,12 @@ export default function UserManagementPage() {
                         </td>
 
                         <td className="px-4 py-3">
-                          {u.isLocked ? (
+                          {!u.approved ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold">
+                              <Clock className="w-3 h-3" />
+                              Menunggu Approve
+                            </span>
+                          ) : u.isLocked ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono text-[11px] font-bold">
                               <Lock className="w-3 h-3" />
                               Terkunci (3/3)
@@ -613,6 +666,18 @@ export default function UserManagementPage() {
 
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
+                            {canEdit && !u.approved && (
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(u.id, u.email)}
+                                disabled={saving}
+                                title="Setujui akun agar dapat login"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[#4d8427] font-semibold cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Setujui</span>
+                              </button>
+                            )}
                             {canEdit && u.isLocked && (
                               <button
                                 type="button"
@@ -679,7 +744,7 @@ export default function UserManagementPage() {
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0b1f3a]">
+              <h3 className="text-sm font-bold text-[#16191e]">
                 Tambah Akun Pengguna Baru
               </h3>
               <button
@@ -701,7 +766,7 @@ export default function UserManagementPage() {
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value)}
                   placeholder="Nama pengguna"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -714,7 +779,7 @@ export default function UserManagementPage() {
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value)}
                   placeholder="nama@chitraparatama.co.id"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -728,7 +793,7 @@ export default function UserManagementPage() {
                   value={createPassword}
                   onChange={(e) => setCreatePassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -738,7 +803,7 @@ export default function UserManagementPage() {
                 <select
                   value={createRole}
                   onChange={(e) => setCreateRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                 >
                   {roles.map((r) => (
                     <option key={r.slug} value={r.slug}>
@@ -758,7 +823,7 @@ export default function UserManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer"
                 >
                   Simpan Akun
                 </button>
@@ -774,7 +839,7 @@ export default function UserManagementPage() {
           <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-[#0b1f3a]">
+                <h3 className="text-sm font-bold text-[#16191e]">
                   Edit Pengguna
                 </h3>
                 <p className="text-[11px] font-mono text-slate-500">
@@ -799,7 +864,7 @@ export default function UserManagementPage() {
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -809,7 +874,7 @@ export default function UserManagementPage() {
                 <select
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                 >
                   {roles.map((r) => (
                     <option key={r.slug} value={r.slug}>
@@ -828,7 +893,7 @@ export default function UserManagementPage() {
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
                   placeholder="Kosongkan jika tidak ingin mengubah password"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -842,7 +907,7 @@ export default function UserManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer"
                 >
                   Simpan Perubahan
                 </button>
@@ -856,7 +921,7 @@ export default function UserManagementPage() {
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0b1f3a]">
+              <h3 className="text-sm font-bold text-[#16191e]">
                 Tambah Role Baru (RBAC)
               </h3>
               <button
@@ -878,7 +943,7 @@ export default function UserManagementPage() {
                   value={newRoleName}
                   onChange={(e) => setNewRoleName(e.target.value)}
                   placeholder="misal: Teknisi WS 1"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="space-y-1">
@@ -890,7 +955,7 @@ export default function UserManagementPage() {
                   value={newRoleDesc}
                   onChange={(e) => setNewRoleDesc(e.target.value)}
                   placeholder="Ringkasan hak akses dan tugas role ini..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#0089b6]"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -901,7 +966,7 @@ export default function UserManagementPage() {
                   <select
                     value={newRoleScope}
                     onChange={(e) => setNewRoleScope(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                   >
                     <option value="SEMUA SITE">SEMUA SITE</option>
                     <option value="REPAIR WS 1">REPAIR WS 1</option>
@@ -923,7 +988,7 @@ export default function UserManagementPage() {
                           | "empty"
                       )
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#0089b6]"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#f18f38]"
                   >
                     <option value="viewer">Hanya Lihat (Viewer)</option>
                     <option value="supervisor">Operasional (Supervisor)</option>
@@ -943,7 +1008,7 @@ export default function UserManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#0089b6] hover:bg-[#00749b] text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white font-semibold cursor-pointer"
                 >
                   Simpan Role
                 </button>

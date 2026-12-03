@@ -120,7 +120,7 @@ export default function ModelAiPage() {
                     key={model.id}
                     className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
                       model.active
-                        ? "border-blue-500 bg-blue-50/40"
+                        ? "border-[#f18f38] bg-orange-50/50"
                         : "border-slate-200 bg-slate-50/60"
                     }`}
                   >
@@ -165,7 +165,7 @@ export default function ModelAiPage() {
                   <span className="font-semibold text-slate-700">
                     Confidence Threshold Model Aktif
                   </span>
-                  <span className="font-mono font-bold text-blue-700">
+                  <span className="font-mono font-bold text-[#c96c1b]">
                     {activeModel.confidenceThreshold.toFixed(2)}
                   </span>
                 </div>
@@ -178,7 +178,7 @@ export default function ModelAiPage() {
                   onChange={(e) =>
                     updateActiveThreshold(parseFloat(e.target.value))
                   }
-                  className="w-full accent-blue-600 cursor-pointer"
+                  className="w-full accent-[#f18f38] cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-500">
                   Deteksi dengan confidence di bawah threshold ini otomatis
@@ -241,7 +241,7 @@ Content-Type: application/json
                   placeholder="misal: Repair Activity v1.1 (RF-DETR)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
 
@@ -254,7 +254,7 @@ Content-Type: application/json
                     type="text"
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -270,7 +270,7 @@ Content-Type: application/json
                     onChange={(e) =>
                       setThresholdInput(parseFloat(e.target.value) || 0.7)
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                   />
                 </div>
               </div>
@@ -283,7 +283,7 @@ Content-Type: application/json
                   type="text"
                   value={workflowName}
                   onChange={(e) => setWorkflowName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
 
@@ -297,13 +297,13 @@ Content-Type: application/json
                   onChange={(e) =>
                     setFileName(e.target.files?.[0]?.name ?? "")
                   }
-                  className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                  className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-[#c96c1b] hover:file:bg-orange-100 cursor-pointer"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
+                className="w-full py-2 rounded-lg bg-[#f18f38] text-white font-semibold hover:bg-[#d97724] transition-colors cursor-pointer"
               >
                 Daftarkan & Aktifkan Model
               </button>

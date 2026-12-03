@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
           name: true,
           email: true,
           role: true,
+          approved: true,
           createdAt: true,
         },
         orderBy: { createdAt: "asc" },
@@ -165,8 +166,15 @@ export async function POST(request: NextRequest) {
 
     const updatedUser = await prisma.user.update({
       where: { id: created.user.id },
-      data: { role },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      data: { role, approved: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        approved: true,
+        createdAt: true,
+      },
     });
 
     return NextResponse.json({
@@ -197,6 +205,7 @@ export async function PATCH(request: NextRequest) {
       userId?: string;
       name?: string;
       role?: string;
+      approved?: boolean;
       newPassword?: string;
       unlock?: boolean;
       revokeSessions?: boolean;
@@ -223,7 +232,7 @@ export async function PATCH(request: NextRequest) {
       await resetLoginAttempts(target.email);
     }
 
-    if (body.revokeSessions) {
+    if (body.revokeSessions || body.approved === false) {
       await prisma.session.deleteMany({
         where: { userId: target.id },
       });
@@ -241,14 +250,17 @@ export async function PATCH(request: NextRequest) {
     const nextRole = body.role
       ? normalizeRole(body.role)
       : normalizeRole(target.role);
+    const nextApproved =
+      typeof body.approved === "boolean" ? body.approved : target.approved;
 
     const updated = await prisma.user.update({
       where: { id: target.id },
       data: {
         name: nextName,
         role: nextRole,
+        approved: nextApproved,
       },
-      select: { id: true, name: true, email: true, role: true },
+      select: { id: true, name: true, email: true, role: true, approved: true },
     });
 
     return NextResponse.json({

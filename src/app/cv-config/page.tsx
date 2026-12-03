@@ -102,8 +102,8 @@ export default function CvConfigPage() {
         <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Eye className="w-5 h-5 text-[#0089b6]" />
-              <h2 className="text-base font-bold text-[#0b1f3a]">
+              <Eye className="w-5 h-5 text-[#c96c1b]" />
+              <h2 className="text-base font-bold text-[#16191e]">
                 Vision Studio & FastApi Engine Config
               </h2>
             </div>
@@ -151,14 +151,14 @@ export default function CvConfigPage() {
             {/* 1. FastAPI Endpoint Setting */}
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0b1f3a]">
-                  <Server className="w-4 h-4 text-[#0089b6]" />
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16191e]">
+                  <Server className="w-4 h-4 text-[#c96c1b]" />
                   <span>Koneksi Backend FastAPI</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleTestConnection}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0089b6] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#c96c1b] hover:underline"
                 >
                   <RefreshCw className="w-3 h-3" />
                   Test Ping
@@ -172,7 +172,7 @@ export default function CvConfigPage() {
                     type="text"
                     value={fastApiUrl}
                     onChange={(e) => setFastApiUrl(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md border border-slate-200 font-mono text-xs outline-none focus:border-[#0089b6]"
+                    className="w-full px-3 py-1.5 rounded-md border border-slate-200 font-mono text-xs outline-none focus:border-[#f18f38]"
                     placeholder="http://127.0.0.1:8000"
                   />
                 </div>
@@ -182,7 +182,7 @@ export default function CvConfigPage() {
                     type="password"
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-md border border-slate-200 font-mono text-xs outline-none focus:border-[#0089b6]"
+                    className="w-full px-3 py-1.5 rounded-md border border-slate-200 font-mono text-xs outline-none focus:border-[#f18f38]"
                     placeholder="Masukkan key jika diproteksi"
                   />
                 </div>
@@ -192,8 +192,8 @@ export default function CvConfigPage() {
             {/* 2. YOLO Model & Inference Parameters */}
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0b1f3a]">
-                  <Cpu className="w-4 h-4 text-[#0089b6]" />
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16191e]">
+                  <Cpu className="w-4 h-4 text-[#c96c1b]" />
                   <span>Parameter Deteksi YOLO</span>
                 </div>
                 <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
@@ -236,7 +236,7 @@ export default function CvConfigPage() {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-700">Confidence Threshold</span>
-                    <span className="font-mono font-bold text-[#0089b6]">{confThreshold.toFixed(2)}</span>
+                    <span className="font-mono font-bold text-[#c96c1b]">{confThreshold.toFixed(2)}</span>
                   </div>
                   <input
                     type="range"
@@ -249,7 +249,7 @@ export default function CvConfigPage() {
                       setConfThreshold(v);
                       updateActiveThreshold(v);
                     }}
-                    className="w-full accent-[#0089b6] cursor-pointer"
+                    className="w-full accent-[#f18f38] cursor-pointer"
                   />
                   <div className="flex justify-between text-[10px] text-slate-400">
                     <span>Sensitif (0.10)</span>
@@ -279,8 +279,8 @@ export default function CvConfigPage() {
             {/* 3. OpenCV Preprocessing & Filters */}
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0b1f3a]">
-                  <Filter className="w-4 h-4 text-[#0089b6]" />
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16191e]">
+                  <Filter className="w-4 h-4 text-[#c96c1b]" />
                   <span>OpenCV Preprocessing & Quality Filters</span>
                 </div>
               </div>
@@ -321,11 +321,11 @@ export default function CvConfigPage() {
           <div className="xl:col-span-6 space-y-4">
             <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs space-y-3.5 flex flex-col h-full">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0b1f3a]">
-                  <Sliders className="w-4 h-4 text-[#0089b6]" />
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16191e]">
+                  <Sliders className="w-4 h-4 text-[#c96c1b]" />
                   <span>Interactive Inference Test Bench</span>
                 </div>
-                <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#0089b6]/10 text-[#0089b6] text-xs font-semibold cursor-pointer hover:bg-[#0089b6]/20">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#f18f38]/10 text-[#c96c1b] text-xs font-semibold cursor-pointer hover:bg-[#f18f38]/20">
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Upload Foto Workshop</span>
                   <input
@@ -350,13 +350,13 @@ export default function CvConfigPage() {
                     {/* Simulated Bounding Boxes on Run */}
                     {testResult && (
                       <div className="absolute inset-0 pointer-events-none">
-                        <div className="absolute top-[28%] left-[35%] w-[18%] h-[35%] border-2 border-[#0089b6] bg-[#0089b6]/15 rounded flex items-start">
-                          <span className="bg-[#0089b6] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-xs">
+                        <div className="absolute top-[28%] left-[35%] w-[18%] h-[35%] border-2 border-[#f18f38] bg-[#f18f38]/15 rounded flex items-start">
+                          <span className="bg-[#f18f38] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-xs">
                             person 92%
                           </span>
                         </div>
-                        <div className="absolute top-[32%] left-[55%] w-[16%] h-[32%] border-2 border-[#0089b6] bg-[#0089b6]/15 rounded flex items-start">
-                          <span className="bg-[#0089b6] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-xs">
+                        <div className="absolute top-[32%] left-[55%] w-[16%] h-[32%] border-2 border-[#f18f38] bg-[#f18f38]/15 rounded flex items-start">
+                          <span className="bg-[#f18f38] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-xs">
                             person 89%
                           </span>
                         </div>
@@ -390,7 +390,7 @@ export default function CvConfigPage() {
                     onClick={handleRunInference}
                     className={`flex-1 py-2 rounded-md font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all ${
                       previewImage && !isProcessing
-                        ? "bg-[#0089b6] hover:bg-[#007399] text-white shadow-xs"
+                        ? "bg-[#f18f38] hover:bg-[#d97724] text-white shadow-xs"
                         : "bg-slate-100 text-slate-400 cursor-not-allowed"
                     }`}
                   >
@@ -413,11 +413,11 @@ export default function CvConfigPage() {
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                     <div>
                       <div className="text-[10px] text-slate-500 uppercase font-semibold">Total Objek</div>
-                      <div className="text-base font-extrabold text-[#0b1f3a]">{testResult.totalDetected}</div>
+                      <div className="text-base font-extrabold text-[#16191e]">{testResult.totalDetected}</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-500 uppercase font-semibold">Latency</div>
-                      <div className="text-base font-extrabold text-[#0089b6]">{testResult.timeMs} ms</div>
+                      <div className="text-base font-extrabold text-[#c96c1b]">{testResult.timeMs} ms</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-500 uppercase font-semibold">Throughput</div>

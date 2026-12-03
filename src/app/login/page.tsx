@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -28,6 +29,7 @@ function LoginFormContent() {
   const [submitting, setSubmitting] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [attemptsInfo, setAttemptsInfo] = useState<{
     attempts: number;
     maxAttempts: number;
@@ -67,6 +69,7 @@ function LoginFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
     setSubmitting(true);
 
     try {
@@ -83,6 +86,15 @@ function LoginFormContent() {
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
+          if (res.status === 403 || data.code === "PENDING_APPROVAL") {
+            setAttemptsInfo(null);
+            setErrorMsg(
+              data.message ||
+                "Akun Anda masih menunggu persetujuan Admin sebelum dapat masuk."
+            );
+            return;
+          }
+
           const isLocked = res.status === 429 || data.code === "ACCOUNT_LOCKED";
           setAttemptsInfo({
             attempts: data.attempts ?? (isLocked ? 3 : 1),
@@ -121,8 +133,14 @@ function LoginFormContent() {
           return;
         }
 
-        await refreshSession();
-        router.replace(nextPath);
+        setPassword("");
+        setName("");
+        setAttemptsInfo(null);
+        setMode("login");
+        setSuccessMsg(
+          data.message ||
+            "Pendaftaran berhasil. Akun Anda menunggu persetujuan Admin sebelum dapat masuk."
+        );
       }
     } catch {
       setErrorMsg("Gagal terhubung ke server autentikasi.");
@@ -138,25 +156,25 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] text-slate-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-zinc-100 text-slate-900 flex flex-col lg:flex-row">
       {/* Left Brand Panel (Corporate Navy matching DashboardShell) */}
-      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#0b1f3a] text-white p-10 xl:p-14 flex-col justify-center border-r border-slate-800">
+      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#16191e] text-white p-10 xl:p-14 flex-col justify-center border-r border-zinc-800">
         <div className="space-y-8 max-w-md">
-          <div className="inline-flex bg-white px-4 py-2.5 rounded-lg border border-slate-200 shadow-xs">
+          <div className="inline-flex bg-[#17181d] px-4 py-2.5 rounded-lg border border-slate-700/80 shadow-xs">
             <img
-              src="/chitra-logo.png"
-              alt="PT Chitra Paratama"
+              src="/rayip-logo.png"
+              alt="RAYIP"
               className="h-9 w-auto object-contain"
             />
           </div>
 
           <div className="space-y-3">
             <h1 className="text-3xl font-bold tracking-tight leading-tight text-white">
-              Workshop Repair Productivity Monitoring
+              RAYIP
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Sistem pemantauan aktivitas workshop dan CCTV terintegrasi PT
-              Chitra Paratama.
+              Workshop Repair Productivity Monitoring — Sistem pemantauan
+              aktivitas workshop dan CCTV terintegrasi PT Chitra Paratama.
             </p>
           </div>
         </div>
@@ -167,26 +185,24 @@ function LoginFormContent() {
         <div className="w-full max-w-[420px] space-y-6">
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden flex-col items-center text-center space-y-2.5">
-            <div className="bg-white px-4 py-2 rounded-lg border border-slate-200 shadow-2xs">
+            <div className="bg-[#17181d] px-4 py-2 rounded-lg border border-zinc-800 shadow-2xs">
               <img
-                src="/chitra-logo.png"
-                alt="PT Chitra Paratama"
+                src="/rayip-logo.png"
+                alt="RAYIP"
                 className="h-8 w-auto object-contain"
               />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#0b1f3a]">
-                Workshop Repair Monitoring
-              </h1>
+              <h1 className="text-lg font-bold text-[#16191e]">RAYIP</h1>
               <p className="text-xs text-slate-500">
-                PT Chitra Paratama — Operational AI System
+                Workshop Repair Monitoring — PT Chitra Paratama
               </p>
             </div>
           </div>
 
           {/* Login Form Card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
-            <h2 className="text-xl font-bold text-[#0b1f3a] tracking-tight">
+            <h2 className="text-xl font-bold text-[#16191e] tracking-tight">
               {mode === "login" ? "Masuk ke Sistem" : "Daftar Akun"}
             </h2>
 
@@ -197,10 +213,11 @@ function LoginFormContent() {
                 onClick={() => {
                   setMode("login");
                   setErrorMsg(null);
+                  setSuccessMsg(null);
                 }}
                 className={`py-2 rounded-md flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                   mode === "login"
-                    ? "bg-white text-[#0b1f3a] shadow-2xs"
+                    ? "bg-white text-[#16191e] shadow-2xs"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -212,11 +229,12 @@ function LoginFormContent() {
                 onClick={() => {
                   setMode("register");
                   setErrorMsg(null);
+                  setSuccessMsg(null);
                   setAttemptsInfo(null);
                 }}
                 className={`py-2 rounded-md flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                   mode === "register"
-                    ? "bg-white text-[#0b1f3a] shadow-2xs"
+                    ? "bg-white text-[#16191e] shadow-2xs"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -224,6 +242,15 @@ function LoginFormContent() {
                 <span>Daftar</span>
               </button>
             </div>
+
+            {successMsg && (
+              <div className="rounded-xl border p-3.5 text-xs bg-emerald-50 border-emerald-200 text-emerald-800">
+                <div className="flex items-start gap-2 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{successMsg}</span>
+                </div>
+              </div>
+            )}
 
             {errorMsg && (
               <div
@@ -273,7 +300,7 @@ function LoginFormContent() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Nama lengkap Anda"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#0089b6] focus:ring-2 focus:ring-[#0089b6]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
                     />
                   </div>
                 </div>
@@ -292,7 +319,7 @@ function LoginFormContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@chitraparatama.co.id"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#0089b6] focus:ring-2 focus:ring-[#0089b6]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -313,7 +340,7 @@ function LoginFormContent() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="w-full pl-9 pr-10 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#0089b6] focus:ring-2 focus:ring-[#0089b6]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                    className="w-full pl-9 pr-10 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
                   />
                   <button
                     type="button"
@@ -341,7 +368,7 @@ function LoginFormContent() {
                   (mode === "login" &&
                     Boolean(attemptsInfo?.locked && countdownSec > 0))
                 }
-                className="w-full py-2.5 rounded-lg bg-[#0089b6] hover:bg-[#00749b] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-2xs cursor-pointer transition-colors"
+                className="w-full py-2.5 rounded-lg bg-[#f18f38] hover:bg-[#d97724] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-2xs cursor-pointer transition-colors"
               >
                 {submitting
                   ? "Memproses..."
@@ -361,7 +388,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f1f5f9] text-slate-500 flex items-center justify-center text-xs font-mono">
+        <div className="min-h-screen bg-zinc-100 text-slate-500 flex items-center justify-center text-xs font-mono">
           Memuat halaman login...
         </div>
       }
