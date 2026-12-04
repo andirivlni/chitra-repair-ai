@@ -26,7 +26,7 @@ import { getRoleLabel, MenuKey } from "@/lib/rbac-shared";
 const NAV_ITEMS: Array<{
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   menuKey: MenuKey;
 }> = [
   { href: "/", label: "Overview", icon: LayoutDashboard, menuKey: "overview" },
@@ -73,52 +73,52 @@ export function DashboardShell({
 
   return (
     <div
-      className={`flex bg-zinc-100 text-slate-900 ${
+      className={`flex bg-[#fafafa] text-[#171717] ${
         tvFit ? "min-h-screen lg:h-screen lg:overflow-hidden" : "min-h-screen"
       }`}
     >
       {/* Mobile overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Corporate Navy Sidebar */}
+      {/* Sidebar (240px Graphite) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-56 bg-[#16191e] text-slate-200 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-zinc-800 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-60 bg-[#111113] text-[#a1a1a6] flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-white/[0.08] shrink-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div>
-          {/* Official RAYIP Logo Block */}
-          <div className="bg-[#17181d] px-4 py-3.5 border-b border-zinc-800 flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
+          {/* RAYIP Brand Header */}
+          <div className="h-14 px-4 bg-[#17181d] border-b border-white/[0.08] flex items-center justify-between">
+            <Link href="/" className="flex items-center">
               <img
                 src="/rayip-logo.png"
                 alt="RAYIP"
-                className="h-8 w-auto object-contain"
+                className="h-6 w-auto object-contain"
               />
             </Link>
             <button
               type="button"
-              className="lg:hidden p-1.5 rounded-md text-slate-400 hover:bg-slate-800"
+              className="lg:hidden p-1.5 rounded-md text-[#a1a1a6] hover:bg-white/[0.06]"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Tutup menu"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
 
-          {/* System Label */}
-          <div className="px-4 pt-5 pb-2">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              RAYIP Monitoring
+          {/* Section Label (24px above, 8px below per spacing scale) */}
+          <div className="px-4 pt-6 pb-2">
+            <div className="text-xs font-medium text-[#76767d]">
+              Navigasi
             </div>
           </div>
 
-          {/* Navigation */}
+          {/* Navigation (36px uniform rows, 4px gap, 16px icons) */}
           <nav className="px-3 space-y-1">
             {visibleNavItems.map((item) => {
               const active = pathname === item.href;
@@ -129,19 +129,20 @@ export function DashboardShell({
                   href={item.href}
                   prefetch={true}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-medium transition-all ${
+                  className={`relative h-9 flex items-center gap-2.5 px-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
                     active
-                      ? "bg-[#f18f38]/20 text-white font-semibold"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      ? "bg-[#202024] text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                      : "text-[#a1a1a6] hover:bg-white/[0.04] hover:text-[#ededed]"
                   }`}
                 >
                   {active && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#f18f38]" />
+                    <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-[#f18f38]" />
                   )}
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      active ? "text-[#f18f38]" : "text-slate-400"
+                      active ? "text-[#f18f38]" : "text-[#76767d]"
                     }`}
+                    strokeWidth={1.5}
                   />
                   <span>{item.label}</span>
                 </Link>
@@ -150,27 +151,27 @@ export function DashboardShell({
           </nav>
         </div>
 
-        {/* Corporate Footer Authenticated User */}
+        {/* Footer Authenticated User */}
         {user && (
-          <div className="p-3.5 border-t border-white/10">
-            <div className="rounded-lg bg-white/5 border border-white/10 p-2.5 text-xs space-y-2">
+          <div className="p-4 border-t border-white/[0.08]">
+            <div className="rounded-lg bg-[#17171a] border border-white/[0.08] p-3 text-xs space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-white truncate">
+                <span className="font-medium text-[#ededed] truncate">
                   {user.name}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#f18f38]/25 border border-[#f18f38]/40 text-[10px] font-mono font-bold uppercase text-[#cfb28a] shrink-0">
+                <span className="text-[11px] font-mono text-[#cfb28a] shrink-0">
                   {getRoleLabel(role)}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 truncate">
+              <div className="text-[11px] text-[#76767d] truncate">
                 {user.email}
               </div>
               <button
                 type="button"
                 onClick={logout}
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/60 text-rose-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                className="w-full h-8 flex items-center justify-center gap-1.5 rounded-md bg-[#202024] hover:bg-[#2a2a2f] border border-white/[0.08] text-[#ededed] text-xs font-medium cursor-pointer transition-colors duration-150"
               >
-                <LogOut className="w-3 h-3" />
+                <LogOut className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
                 <span>Logout</span>
               </button>
             </div>
@@ -180,43 +181,23 @@ export function DashboardShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Top Corporate Command Bar */}
-        <header className="bg-white border-b border-slate-200 px-4 lg:px-5 py-2.5 sticky top-0 z-20 shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Buka menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#c96c1b]">
-                    {currentNav}
-                  </span>
-                  <span className="text-slate-300">/</span>
-                  <h1 className="text-base sm:text-lg font-bold text-[#16191e] tracking-tight">
-                    RAYIP
-                  </h1>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border ${
-                      settings.dataMode === "simulation"
-                        ? "bg-slate-100 text-slate-600 border-slate-200"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    }`}
-                  >
-                    {settings.dataMode === "simulation"
-                      ? "MOD2.PT ENGINE"
-                      : "AFI VISION LIVE"}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Workshop Repair Productivity • {settings.companyName}
-                </p>
-              </div>
+        {/* Top Bar (56px, hairline border) */}
+        <header className="h-14 bg-white border-b border-black/[0.08] px-4 lg:px-6 flex items-center sticky top-0 z-20 shrink-0">
+          <div className="flex items-center gap-3 w-full">
+            <button
+              type="button"
+              className="lg:hidden h-8 w-8 flex items-center justify-center rounded-lg border border-black/10 text-[#525252] hover:bg-[#f4f4f5]"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu"
+            >
+              <Menu className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="font-medium text-[#171717]">{currentNav}</span>
+              <span className="text-[#d4d4d8]">/</span>
+              <span className="text-[#737373]">
+                {settings.workshopName}
+              </span>
             </div>
           </div>
         </header>
@@ -225,38 +206,33 @@ export function DashboardShell({
         <main
           className={`flex-1 w-full mx-auto ${
             tvFit
-              ? "p-3 lg:p-4 lg:min-h-0 lg:overflow-hidden"
-              : "p-4 lg:p-6 max-w-[1600px]"
+              ? "p-4 lg:min-h-0 lg:overflow-hidden"
+              : "p-4 lg:p-6 max-w-[1440px]"
           }`}
         >
           {authLoading ? (
-            <div className="rounded-lg bg-white border border-slate-200 p-8 text-center text-xs text-slate-500 font-mono">
-              Memverifikasi sesi & hak akses RBAC...
+            <div className="rounded-xl bg-white border border-black/[0.08] p-8 text-center text-xs text-[#737373]">
+              Memuat sesi...
             </div>
           ) : !hasRouteAccess ? (
-            <div className="max-w-lg mx-auto mt-10 rounded-lg bg-white border border-rose-200 p-6 text-center space-y-3 shadow-xs">
-              <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
-                <Lock className="w-5 h-5" />
+            <div className="max-w-md mx-auto mt-10 rounded-xl bg-white border border-black/[0.08] p-6 text-center space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="w-9 h-9 rounded-lg bg-[#f4f4f5] border border-black/[0.08] text-[#525252] flex items-center justify-center mx-auto">
+                <Lock className="w-4 h-4" strokeWidth={1.5} />
               </div>
               <div className="space-y-1">
-                <h2 className="text-base font-bold text-slate-900">
-                  403 • Akses Ditolak (RBAC)
+                <h2 className="text-base font-medium text-[#171717]">
+                  Akses dibatasi
                 </h2>
-                <p className="text-xs text-slate-600">
-                  Akun Anda memiliki role{" "}
-                  <span className="font-mono font-bold text-slate-900 uppercase">
-                    {getRoleLabel(role)}
-                  </span>{" "}
-                  dan tidak memiliki izin untuk membuka halaman{" "}
-                  <span className="font-semibold">{currentNav}</span>.
+                <p className="text-xs text-[#525252]">
+                  Role <span className="font-medium text-[#171717]">{getRoleLabel(role)}</span> belum memiliki izin untuk halaman {currentNav}.
                 </p>
               </div>
-              <div className="pt-1 flex items-center justify-center gap-2">
+              <div className="pt-1 flex items-center justify-center">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold"
+                  className="inline-flex h-8 items-center gap-1.5 px-3.5 rounded-lg bg-[#171717] hover:bg-[#2a2a2e] text-white text-xs font-medium transition-colors duration-150"
                 >
-                  <Shield className="w-3.5 h-3.5" />
+                  <Shield className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>Kembali ke Overview</span>
                 </Link>
               </div>

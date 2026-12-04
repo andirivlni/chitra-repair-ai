@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f4f7fb] text-slate-800 font-sans">
+      <body className="min-h-full bg-[#fafafa] text-[#171717] font-sans">
         <Providers>{children}</Providers>
       </body>
     </html>

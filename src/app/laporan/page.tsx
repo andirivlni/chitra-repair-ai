@@ -35,37 +35,36 @@ export default function LaporanPage() {
   return (
     <DashboardShell>
       <div className="space-y-4">
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Laporan Aktivitas & Durasi • {selectedShift} ({selectedDate})
+            <h2 className="text-base font-medium text-[#171717] tracking-[-0.01em] tabular-nums">
+              Laporan Aktivitas & Durasi · {selectedShift} ({selectedDate})
             </h2>
-            <p className="text-xs text-slate-500">
-              Ringkasan durasi aktivitas Repairing vs Not Repairing per zona dan
-              riwayat event deteksi.
+            <p className="text-xs text-[#737373] mt-0.5">
+              Ringkasan durasi Repairing vs Not Repairing per zona dan riwayat deteksi
             </p>
           </div>
           {can("reports:export") ? (
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#f18f38] text-white hover:bg-[#d97724] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
               Export CSV
             </button>
           ) : (
-            <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
-              Mode Read-Only (Viewer)
+            <span className="px-2.5 py-1 rounded-md bg-[#f4f4f5] border border-black/[0.08] text-xs font-medium text-[#525252]">
+              Mode hanya lihat
             </span>
           )}
         </div>
 
         {/* Visual Bar Breakdown */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <BarChart3 className="w-4 h-4 text-slate-600" />
-            <span>Proporsi Durasi per Zona</span>
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+            <BarChart3 className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+            <span>Proporsi durasi per zona</span>
           </div>
 
           <div className="space-y-4">
@@ -77,33 +76,33 @@ export default function LaporanPage() {
 
               return (
                 <div key={row.zoneId} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800 flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#171717] flex items-center gap-2">
                       <span
-                        className="w-2.5 h-2.5 rounded-full"
+                        className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: row.zoneColor }}
                       />
                       {row.zoneLabel}
                     </span>
-                    <span className="text-slate-600">
+                    <span className="text-[#525252] tabular-nums">
                       Repairing:{" "}
-                      <strong className="text-[#c96c1b]">
+                      <span className="font-medium text-[#0089b6]">
                         {formatDurationID(row.repairingMinutes)}
-                      </strong>{" "}
-                      ({repairPct}%) • Not Repairing:{" "}
-                      <strong className="text-teal-700">
+                      </span>{" "}
+                      ({repairPct}%) · Idle:{" "}
+                      <span className="font-medium text-[#525252]">
                         {formatDurationID(row.notRepairingMinutes)}
-                      </strong>{" "}
+                      </span>{" "}
                       ({notRepairPct}%)
                     </span>
                   </div>
-                  <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
+                  <div className="w-full h-2.5 rounded-full bg-[#f4f4f5] overflow-hidden flex">
                     <div
-                      className="h-full bg-[#1d4ed8] transition-all"
+                      className="h-full bg-[#0089b6] transition-colors duration-150"
                       style={{ width: `${repairPct}%` }}
                     />
                     <div
-                      className="h-full bg-[#0d9488] transition-all"
+                      className="h-full bg-[#d4d4d8] transition-colors duration-150"
                       style={{ width: `${notRepairPct}%` }}
                     />
                   </div>
@@ -112,43 +111,42 @@ export default function LaporanPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 pt-1">
-            <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1.5 text-xs text-[#737373] pt-1">
+            <Info className="w-3.5 h-3.5 text-[#737373] shrink-0" strokeWidth={1.5} />
             <span>
-              Saat backend database (SQLite/PostgreSQL) diaktifkan, laporan ini
-              otomatis menarik agregasi historis per tanggal & shift.
+              Agregasi laporan menarik riwayat durasi per tanggal dan shift dari database
             </span>
           </div>
         </div>
 
         {/* Full Event Log */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Clock className="w-4 h-4 text-slate-600" />
-            <span>Riwayat Event Deteksi ({events.length})</span>
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+            <Clock className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+            <span className="tabular-nums">Riwayat event deteksi ({events.length})</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 text-left">
-                  <th className="py-2 font-semibold">Waktu</th>
-                  <th className="py-2 font-semibold">Track ID</th>
-                  <th className="py-2 font-semibold">Zona</th>
-                  <th className="py-2 font-semibold">Kelas</th>
-                  <th className="py-2 font-semibold text-right">Confidence</th>
+                <tr className="border-b border-black/[0.08] text-[#737373] text-left">
+                  <th className="py-2 font-medium">Waktu</th>
+                  <th className="py-2 font-medium">Track ID</th>
+                  <th className="py-2 font-medium">Zona</th>
+                  <th className="py-2 font-medium">Kelas</th>
+                  <th className="py-2 font-medium text-right">Confidence</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-black/[0.05]">
                 {events.map((evt) => (
-                  <tr key={evt.id} className="hover:bg-slate-50/70">
-                    <td className="py-2 font-mono text-slate-700">
+                  <tr key={evt.id} className="hover:bg-[#fafafa]">
+                    <td className="py-2 font-mono text-[#525252] tabular-nums">
                       {evt.timestamp}
                     </td>
-                    <td className="py-2 font-mono text-slate-500">
+                    <td className="py-2 font-mono text-[#737373] tabular-nums">
                       {evt.trackId ?? "-"}
                     </td>
-                    <td className="py-2 font-medium text-slate-800">
+                    <td className="py-2 font-medium text-[#171717]">
                       <span className="inline-flex items-center gap-2">
                         <span
                           className="w-2 h-2 rounded-full"
@@ -157,18 +155,18 @@ export default function LaporanPage() {
                         {evt.zoneLabel}
                       </span>
                     </td>
-                    <td className="py-2 font-semibold">
+                    <td className="py-2 font-medium">
                       <span
                         className={
                           evt.label === "Repairing"
-                            ? "text-[#c96c1b]"
-                            : "text-teal-700"
+                            ? "text-[#0089b6]"
+                            : "text-[#525252]"
                         }
                       >
                         {evt.label}
                       </span>
                     </td>
-                    <td className="py-2 text-right font-mono text-slate-700">
+                    <td className="py-2 text-right font-mono text-[#525252] tabular-nums">
                       {Math.round(evt.confidence * 100)}%
                     </td>
                   </tr>

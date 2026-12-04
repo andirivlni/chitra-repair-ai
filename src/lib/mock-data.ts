@@ -275,7 +275,7 @@ export const DEFAULT_MODELS: AIModelConfig[] = [
     version: "2.0.0",
     source: "Afi Vision",
     classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
-    confidenceThreshold: 0.35,
+    confidenceThreshold: 0.5,
     active: true,
     uploadedAt: "2026-11-30 08:35",
     workflowName: "Workshop Activity 4-Class YOLO",

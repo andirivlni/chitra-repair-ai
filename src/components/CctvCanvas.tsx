@@ -62,17 +62,34 @@ function getInterpolatedBoxes(
     let bestIdx = -1;
     let bestDist = 4.5; // tight radius (% of frame) so boxes never jump between different mechanics
 
+    // Zero pass: persistent ByteTrack trackId within reasonable motion range
+    if (box.trackId) {
+      for (let j = 0; j < nextFrame.boxes.length; j++) {
+        if (usedNext.has(j)) continue;
+        const nb = nextFrame.boxes[j];
+        if (nb.trackId !== box.trackId) continue;
+        const dist = Math.hypot(nb.x + nb.w / 2 - bx, nb.y + nb.h / 2 - by);
+        if (dist < 8.0) {
+          bestDist = dist;
+          bestIdx = j;
+          break;
+        }
+      }
+    }
+
     // First pass: same-label nearest mechanic within tight radius
-    for (let j = 0; j < nextFrame.boxes.length; j++) {
-      if (usedNext.has(j)) continue;
-      const nb = nextFrame.boxes[j];
-      if (nb.label !== box.label) continue;
-      const nbx = nb.x + nb.w / 2;
-      const nby = nb.y + nb.h / 2;
-      const dist = Math.hypot(nbx - bx, nby - by);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = j;
+    if (bestIdx < 0) {
+      for (let j = 0; j < nextFrame.boxes.length; j++) {
+        if (usedNext.has(j)) continue;
+        const nb = nextFrame.boxes[j];
+        if (nb.label !== box.label) continue;
+        const nbx = nb.x + nb.w / 2;
+        const nby = nb.y + nb.h / 2;
+        const dist = Math.hypot(nbx - bx, nby - by);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = j;
+        }
       }
     }
 
@@ -327,7 +344,7 @@ export function CctvCanvas({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full rounded-lg overflow-hidden bg-black border border-slate-700/80 select-none ${
+      className={`relative w-full rounded-lg overflow-hidden bg-black border border-white/[0.08] select-none ${
         fillContainer ? "h-full min-h-[240px]" : "aspect-video"
       }`}
     >
@@ -408,27 +425,27 @@ export function CctvCanvas({
       )}
 
       {/* CCTV Camera HUD */}
-      <div className="absolute top-2.5 left-2.5 flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/80 text-white font-mono text-[11px] pointer-events-none z-10">
-        <span className="flex items-center gap-1.5 text-rose-400 font-semibold tracking-wider text-[10px]">
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-          LIVE
+      <div className="absolute top-2.5 left-2.5 flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#111113]/85 border border-white/[0.08] text-[#ededed] font-mono text-[11px] tabular-nums pointer-events-none z-10">
+        <span className="flex items-center gap-1.5 text-[#ededed] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#e5484d]" />
+          Live
         </span>
-        <span className="h-3 w-px bg-slate-700" />
-        <span className="text-slate-100 font-semibold">{cameraName}</span>
-        <span className="text-slate-400 hidden sm:inline">
-          {useExternalDetections ? "• Mobile YOLO Feed" : "• 720p 10fps"}
+        <span className="h-3 w-px bg-white/10" />
+        <span className="font-medium">{cameraName}</span>
+        <span className="text-[#a1a1a6] hidden sm:inline">
+          {useExternalDetections ? "Mobile feed" : "720p 10fps"}
         </span>
-        <span className="text-slate-400 hidden md:inline">• {clockText}</span>
+        <span className="text-[#76767d] hidden md:inline">{clockText}</span>
       </div>
 
       {isEditingZones ? (
-        <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-amber-500 text-slate-950 font-semibold text-[11px] pointer-events-none z-10">
-          Mode Edit Zona: Seret titik sudut polygon
+        <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-[#f18f38] text-[#141416] font-medium text-[11px] pointer-events-none z-10">
+          Mode edit zona: seret titik sudut
         </div>
       ) : (
-        <div className="absolute top-2.5 right-2.5 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/80 text-slate-300 font-mono text-[11px] pointer-events-none z-10">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          <span>{externalBadge ?? "Model: mod2.pt"}</span>
+        <div className="absolute top-2.5 right-2.5 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#111113]/85 border border-white/[0.08] text-[#a1a1a6] font-mono text-[11px] pointer-events-none z-10">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+          <span>{externalBadge ?? "mod2.pt"}</span>
         </div>
       )}
 
@@ -584,10 +601,10 @@ export function CctvCanvas({
 
       {/* Bottom Legend Bar */}
       {!compact && (
-        <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-slate-950/80 backdrop-blur-sm text-xs text-white pointer-events-none">
+        <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-[#111113]/85 backdrop-blur-sm border border-white/[0.08] text-xs text-[#ededed] pointer-events-none">
           <div className="flex items-center gap-2.5">
-            <span className="text-slate-300 font-medium">
-              Legenda Kelas (mod2.pt):
+            <span className="text-[#a1a1a6] font-normal">
+              Kelas (mod2.pt):
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-2.5 h-2 rounded-xs bg-[#0089b6]" />
@@ -608,8 +625,8 @@ export function CctvCanvas({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-slate-300 font-medium">
-              Legenda Zona Workshop:
+            <span className="text-[#a1a1a6] font-normal">
+              Zona workshop:
             </span>
             {zones.map((z) => (
               <span key={z.id} className="inline-flex items-center gap-1.5">

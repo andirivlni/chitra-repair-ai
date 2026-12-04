@@ -156,58 +156,59 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-100 text-slate-900 flex flex-col lg:flex-row">
-      {/* Left Brand Panel (Corporate Navy matching DashboardShell) */}
-      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#16191e] text-white p-10 xl:p-14 flex-col justify-center border-r border-zinc-800">
-        <div className="space-y-8 max-w-md">
-          <div className="inline-flex bg-[#17181d] px-4 py-2.5 rounded-lg border border-slate-700/80 shadow-xs">
-            <img
-              src="/rayip-logo.png"
-              alt="RAYIP"
-              className="h-9 w-auto object-contain"
-            />
-          </div>
+    <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col lg:flex-row">
+      {/* Left Brand Panel */}
+      <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#111113] text-[#ededed] p-12 xl:p-16 flex-col justify-between border-r border-white/[0.08]">
+        <div className="inline-flex self-start bg-[#17181d] px-3.5 py-2 rounded-lg border border-white/[0.08]">
+          <img
+            src="/rayip-logo.png"
+            alt="RAYIP"
+            className="h-7 w-auto object-contain"
+          />
+        </div>
 
-          <div className="space-y-3">
-            <h1 className="text-3xl font-bold tracking-tight leading-tight text-white">
-              RAYIP
-            </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Workshop Repair Productivity Monitoring — Sistem pemantauan
-              aktivitas workshop dan CCTV terintegrasi berbasis Computer Vision.
-            </p>
-          </div>
+        <div className="space-y-3 max-w-sm">
+          <h1 className="text-[28px] font-medium tracking-[-0.015em] leading-[1.2] text-[#ededed]">
+            Pemantauan workshop repair berbasis komputer visi
+          </h1>
+          <p className="text-sm text-[#a1a1a6] leading-relaxed">
+            Pantau aktivitas mekanik, okupansi area kerja, dan laporan shift dari kamera workshop secara terpusat.
+          </p>
+        </div>
+
+        <div className="text-xs text-[#76767d] tabular-nums">
+          RAYIP Operations Console
         </div>
       </div>
 
       {/* Right Login Card Container */}
-      <div className="flex-1 flex items-center justify-center p-5 sm:p-8">
-        <div className="w-full max-w-[420px] space-y-6">
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-8">
+        <div className="w-full max-w-[400px] space-y-6">
           {/* Mobile Brand Header */}
-          <div className="flex lg:hidden flex-col items-center text-center space-y-2.5">
-            <div className="bg-[#17181d] px-4 py-2 rounded-lg border border-zinc-800 shadow-2xs">
+          <div className="flex lg:hidden flex-col items-center text-center gap-3">
+            <div className="bg-[#17181d] px-3.5 py-2 rounded-lg border border-black/10">
               <img
                 src="/rayip-logo.png"
                 alt="RAYIP"
-                className="h-8 w-auto object-contain"
+                className="h-7 w-auto object-contain"
               />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#16191e]">RAYIP</h1>
-              <p className="text-xs text-slate-500">
-                Workshop Repair Monitoring
+              <h1 className="text-base font-medium text-[#171717]">RAYIP</h1>
+              <p className="text-xs text-[#737373]">
+                Pemantauan aktivitas workshop repair
               </p>
             </div>
           </div>
 
           {/* Login Form Card */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
-            <h2 className="text-xl font-bold text-[#16191e] tracking-tight">
-              {mode === "login" ? "Masuk ke Sistem" : "Daftar Akun"}
+          <div className="bg-white rounded-xl border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-6 space-y-5">
+            <h2 className="text-lg font-medium text-[#171717] tracking-[-0.01em]">
+              {mode === "login" ? "Masuk ke sistem" : "Daftar akun"}
             </h2>
 
             {/* Mode Switch */}
-            <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-lg border border-slate-200/80 text-xs font-semibold">
+            <div className="grid grid-cols-2 bg-[#f4f4f5] p-1 rounded-lg border border-black/[0.06] text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
@@ -215,13 +216,13 @@ function LoginFormContent() {
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`py-2 rounded-md flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                className={`h-8 rounded-md flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 ${
                   mode === "login"
-                    ? "bg-white text-[#16191e] shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                    : "text-[#737373] hover:text-[#171717]"
                 }`}
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-4 h-4" strokeWidth={1.5} />
                 <span>Masuk</span>
               </button>
               <button
@@ -232,21 +233,21 @@ function LoginFormContent() {
                   setSuccessMsg(null);
                   setAttemptsInfo(null);
                 }}
-                className={`py-2 rounded-md flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                className={`h-8 rounded-md flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 ${
                   mode === "register"
-                    ? "bg-white text-[#16191e] shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                    : "text-[#737373] hover:text-[#171717]"
                 }`}
               >
-                <UserPlus className="w-3.5 h-3.5" />
+                <UserPlus className="w-4 h-4" strokeWidth={1.5} />
                 <span>Daftar</span>
               </button>
             </div>
 
             {successMsg && (
-              <div className="rounded-xl border p-3.5 text-xs bg-emerald-50 border-emerald-200 text-emerald-800">
-                <div className="flex items-start gap-2 font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="rounded-lg border p-3 text-xs bg-emerald-50 border-emerald-200/80 text-emerald-800">
+                <div className="flex items-start gap-2 font-medium">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" strokeWidth={1.5} />
                   <span>{successMsg}</span>
                 </div>
               </div>
@@ -254,32 +255,31 @@ function LoginFormContent() {
 
             {errorMsg && (
               <div
-                className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
+                className={`rounded-lg border p-3 text-xs space-y-2 ${
                   attemptsInfo?.locked
-                    ? "bg-rose-50 border-rose-200 text-rose-800"
-                    : "bg-amber-50 border-amber-200 text-amber-800"
+                    ? "bg-rose-50 border-rose-200/80 text-rose-800"
+                    : "bg-amber-50 border-amber-200/80 text-amber-800"
                 }`}
               >
-                <div className="flex items-start gap-2 font-semibold">
+                <div className="flex items-start gap-2 font-medium">
                   {attemptsInfo?.locked ? (
-                    <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" strokeWidth={1.5} />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.5} />
                   )}
                   <span>{errorMsg}</span>
                 </div>
                 {attemptsInfo && (
-                  <div className="flex items-center justify-between text-[11px] font-mono pt-1 border-t border-black/5">
+                  <div className="flex items-center justify-between text-xs font-mono tabular-nums pt-2 border-t border-black/[0.06]">
                     <span>
-                      Percobaan: {attemptsInfo.attempts}/
-                      {attemptsInfo.maxAttempts}
+                      Percobaan {attemptsInfo.attempts}/{attemptsInfo.maxAttempts}
                     </span>
                     {attemptsInfo.locked && countdownSec > 0 ? (
-                      <span className="text-rose-700 font-bold">
-                        Terkunci: {formatSec(countdownSec)}
+                      <span className="text-rose-700 font-medium">
+                        Terkunci {formatSec(countdownSec)}
                       </span>
                     ) : (
-                      <span>Sisa: {attemptsInfo.remainingAttempts}x</span>
+                      <span>Sisa {attemptsInfo.remainingAttempts}x</span>
                     )}
                   </div>
                 )}
@@ -289,29 +289,29 @@ function LoginFormContent() {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               {mode === "register" && (
                 <div className="space-y-1.5">
-                  <label className="block font-semibold text-slate-700">
-                    Nama Lengkap
+                  <label className="block font-medium text-[#525252]">
+                    Nama lengkap
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <User className="w-4 h-4 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Nama lengkap Anda"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                      placeholder="Nama lengkap"
+                      className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-black/15 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/20 outline-none text-[#171717] placeholder:text-[#737373] transition-colors duration-150"
                     />
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="block font-semibold text-slate-700">
+                <label className="block font-medium text-[#525252]">
                   Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                   <input
                     type="email"
                     required
@@ -319,17 +319,17 @@ function LoginFormContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@email.com"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-black/15 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/20 outline-none text-[#171717] placeholder:text-[#737373] transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block font-semibold text-slate-700">
+                <label className="block font-medium text-[#525252]">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                   <input
                     type={showPassword ? "text" : "password"}
                     required
@@ -339,8 +339,8 @@ function LoginFormContent() {
                     }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full pl-9 pr-10 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
+                    placeholder="Password"
+                    className="w-full h-9 pl-9 pr-10 rounded-lg bg-white border border-black/15 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/20 outline-none text-[#171717] placeholder:text-[#737373] transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -350,12 +350,12 @@ function LoginFormContent() {
                         ? "Sembunyikan password"
                         : "Tampilkan password"
                     }
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#737373] hover:text-[#171717] cursor-pointer transition-colors duration-150"
                   >
                     {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
+                      <EyeOff className="w-4 h-4" strokeWidth={1.5} />
                     ) : (
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-4 h-4" strokeWidth={1.5} />
                     )}
                   </button>
                 </div>
@@ -368,7 +368,7 @@ function LoginFormContent() {
                   (mode === "login" &&
                     Boolean(attemptsInfo?.locked && countdownSec > 0))
                 }
-                className="w-full py-2.5 rounded-lg bg-[#f18f38] hover:bg-[#d97724] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-2xs cursor-pointer transition-colors"
+                className="w-full h-9 rounded-lg bg-[#171717] hover:bg-[#2a2a2e] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium cursor-pointer transition-[background-color,transform] duration-150"
               >
                 {submitting
                   ? "Memproses..."

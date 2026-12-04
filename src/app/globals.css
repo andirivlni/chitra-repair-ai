@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f4f5;
-  --foreground: #16191e;
-  --brand-navy: #16191e;
-  --brand-cyan: #f18f38;
-  --brand-green: #6fb43f;
+  --background: #fafafa;
+  --foreground: #171717;
+  --surface: #ffffff;
+  --surface-raised: #f4f4f5;
+  --dark-bg: #0f0f11;
+  --dark-card: #17171a;
+  --dark-raised: #202024;
+  --brand-accent: #f18f38;
+  --brand-accent-ink: #c26213;
+  --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -18,6 +23,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 .tabular-nums {

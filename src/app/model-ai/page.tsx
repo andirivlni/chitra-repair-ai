@@ -86,31 +86,29 @@ export default function ModelAiPage() {
   return (
     <DashboardShell>
       <div className="space-y-4">
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <h2 className="text-base font-bold text-slate-900">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4">
+          <h2 className="text-base font-medium text-[#171717] tracking-[-0.01em]">
             Manajemen Model AI & Integrasi Afi Vision
           </h2>
-          <p className="text-xs text-slate-500">
-            Upload paket model/workflow dari vision builder (Afi Vision), atur
-            Confidence Threshold, dan uji endpoint webhook{" "}
-            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">
+          <p className="text-xs text-[#737373] mt-0.5">
+            Upload paket model/workflow Afi Vision, atur confidence threshold, dan uji webhook{" "}
+            <code className="px-1.5 py-0.5 bg-[#f4f4f5] rounded text-[#525252] font-mono">
               POST /api/events
             </code>
-            .
           </p>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Left: Model List & Threshold */}
           <div className="xl:col-span-7 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+            <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Cpu className="w-4 h-4 text-slate-600" />
-                  <span>Daftar Model Terdaftar</span>
+                <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+                  <Cpu className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+                  <span>Daftar model terdaftar</span>
                 </div>
-                <span className="text-xs text-slate-500">
-                  Aktif: <strong>{activeModel.name}</strong>
+                <span className="text-xs text-[#737373]">
+                  Aktif: <span className="font-medium text-[#171717]">{activeModel.name}</span>
                 </span>
               </div>
 
@@ -118,31 +116,31 @@ export default function ModelAiPage() {
                 {models.map((model) => (
                   <div
                     key={model.id}
-                    className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
+                    className={`p-3 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${
                       model.active
-                        ? "border-[#f18f38] bg-orange-50/50"
-                        : "border-slate-200 bg-slate-50/60"
+                        ? "border-[#f18f38] bg-[#fff7ed]"
+                        : "border-black/[0.08] bg-[#fafafa]"
                     }`}
                   >
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">
+                        <span className="text-sm font-medium text-[#171717]">
                           {model.name}
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#f4f4f5] text-[#525252]">
                           v{model.version}
                         </span>
                         {model.active && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">
-                            <CheckCircle2 className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 border border-emerald-200 text-emerald-700">
+                            <CheckCircle2 className="w-3 h-3" strokeWidth={1.5} />
                             Aktif
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-[#737373]">
                         Sumber: {model.source}
-                        {model.workflowName ? ` • ${model.workflowName}` : ""}
-                        {model.fileName ? ` • File: ${model.fileName}` : ""}
+                        {model.workflowName ? ` · ${model.workflowName}` : ""}
+                        {model.fileName ? ` · File: ${model.fileName}` : ""}
                       </div>
                     </div>
 
@@ -150,7 +148,7 @@ export default function ModelAiPage() {
                       <button
                         type="button"
                         onClick={() => setActiveModelId(model.id)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="h-8 px-3 rounded-md text-xs font-medium bg-white border border-black/[0.08] text-[#171717] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer"
                       >
                         Aktifkan
                       </button>
@@ -160,12 +158,12 @@ export default function ModelAiPage() {
               </div>
 
               {/* Active Threshold Slider */}
-              <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="pt-3 border-t border-black/[0.06] space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700">
-                    Confidence Threshold Model Aktif
+                  <span className="font-medium text-[#525252]">
+                    Confidence threshold model aktif
                   </span>
-                  <span className="font-mono font-bold text-[#c96c1b]">
+                  <span className="font-mono font-medium text-[#c26213] tabular-nums">
                     {activeModel.confidenceThreshold.toFixed(2)}
                   </span>
                 </div>
@@ -180,30 +178,29 @@ export default function ModelAiPage() {
                   }
                   className="w-full accent-[#f18f38] cursor-pointer"
                 />
-                <p className="text-[11px] text-slate-500">
-                  Deteksi dengan confidence di bawah threshold ini otomatis
-                  disembunyikan pada tampilan CCTV.
+                <p className="text-xs text-[#737373]">
+                  Deteksi di bawah threshold disembunyikan pada tampilan CCTV
                 </p>
               </div>
             </div>
 
             {/* Webhook Tester */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+            <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Webhook className="w-4 h-4 text-slate-600" />
-                  <span>Endpoint Integrasi Afi Vision</span>
+                <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+                  <Webhook className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+                  <span>Endpoint integrasi Afi Vision</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleTestWebhook}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors duration-150 cursor-pointer"
                 >
-                  <Play className="w-3.5 h-3.5" />
+                  <Play className="w-3.5 h-3.5" strokeWidth={1.5} />
                   Uji Kirim Event
                 </button>
               </div>
-              <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto">
+              <pre className="p-3 rounded-md bg-[#111113] text-[#ededed] text-[11px] font-mono overflow-x-auto border border-white/[0.08]">
 {`POST /api/events
 Content-Type: application/json
 
@@ -216,7 +213,7 @@ Content-Type: application/json
 }`}
               </pre>
               {webhookResult && (
-                <div className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                <div className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
                   {webhookResult}
                 </div>
               )}
@@ -224,16 +221,16 @@ Content-Type: application/json
           </div>
 
           {/* Right: Upload / Register Model Form */}
-          <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-4 h-fit">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Upload className="w-4 h-4 text-slate-600" />
-              <span>Upload Model / Workflow Baru</span>
+          <div className="xl:col-span-5 bg-white rounded-lg border border-black/[0.08] p-4 space-y-4 h-fit">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+              <Upload className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+              <span>Upload model / workflow baru</span>
             </div>
 
             <form onSubmit={handleUploadSubmit} className="space-y-3 text-xs">
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 block">
-                  Nama Model
+                <label className="font-medium text-[#525252] block">
+                  Nama model
                 </label>
                 <input
                   type="text"
@@ -241,25 +238,25 @@ Content-Type: application/json
                   placeholder="misal: Repair Activity v1.1 (RF-DETR)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
+                  className="w-full h-9 px-3 rounded-md border border-black/[0.10] outline-none focus:border-[#f18f38] transition-colors duration-150"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
+                  <label className="font-medium text-[#525252] block">
                     Versi
                   </label>
                   <input
                     type="text"
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
+                    className="w-full h-9 px-3 rounded-md border border-black/[0.10] outline-none focus:border-[#f18f38] transition-colors duration-150"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    Threshold Awal
+                  <label className="font-medium text-[#525252] block">
+                    Threshold awal
                   </label>
                   <input
                     type="number"
@@ -270,26 +267,26 @@ Content-Type: application/json
                     onChange={(e) =>
                       setThresholdInput(parseFloat(e.target.value) || 0.7)
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
+                    className="w-full h-9 px-3 rounded-md border border-black/[0.10] tabular-nums outline-none focus:border-[#f18f38] transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 block">
-                  Nama Workflow Afi Vision
+                <label className="font-medium text-[#525252] block">
+                  Nama workflow Afi Vision
                 </label>
                 <input
                   type="text"
                   value={workflowName}
                   onChange={(e) => setWorkflowName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
+                  className="w-full h-9 px-3 rounded-md border border-black/[0.10] outline-none focus:border-[#f18f38] transition-colors duration-150"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 block">
-                  File Model / Export Config (.onnx, .pt, .json)
+                <label className="font-medium text-[#525252] block">
+                  File model / config (.onnx, .pt, .json)
                 </label>
                 <input
                   type="file"
@@ -297,13 +294,13 @@ Content-Type: application/json
                   onChange={(e) =>
                     setFileName(e.target.files?.[0]?.name ?? "")
                   }
-                  className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-[#c96c1b] hover:file:bg-orange-100 cursor-pointer"
+                  className="w-full text-xs text-[#525252] file:mr-3 file:h-8 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-[#f4f4f5] file:text-[#171717] hover:file:bg-[#e5e5e5] cursor-pointer"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2 rounded-lg bg-[#f18f38] text-white font-semibold hover:bg-[#d97724] transition-colors cursor-pointer"
+                className="w-full h-9 rounded-md bg-[#171717] text-white font-medium hover:bg-[#262626] transition-colors duration-150 cursor-pointer"
               >
                 Daftarkan & Aktifkan Model
               </button>

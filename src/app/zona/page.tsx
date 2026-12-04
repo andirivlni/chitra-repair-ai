@@ -108,31 +108,30 @@ export default function ZonaWorkshopPage() {
   return (
     <DashboardShell>
       <div className="space-y-4">
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Editor Zona Workshop (Multi-Zone Polygon)
+            <h2 className="text-base font-medium text-[#171717] tracking-[-0.01em]">
+              Editor Zona Workshop
             </h2>
-            <p className="text-xs text-slate-500">
-              Seret titik sudut polygon langsung pada frame CCTV. Perubahan
-              disimpan otomatis ke database.
+            <p className="text-xs text-[#737373] mt-0.5">
+              Seret titik sudut polygon langsung pada frame CCTV · Tersimpan ke database
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {zonesSyncStatus === "saving" && (
-              <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-700">
-                Menyimpan ke DB...
+              <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+                Menyimpan...
               </span>
             )}
             {zonesSyncStatus === "saved" && !dirty && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-700">
-                <Check className="w-3 h-3" />
-                Tersimpan di DB
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
+                <Check className="w-3 h-3" strokeWidth={1.5} />
+                Tersimpan
               </span>
             )}
             {zonesSyncStatus === "error" && (
-              <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
-                Gagal menyimpan ke DB
+              <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                Gagal menyimpan
               </span>
             )}
             {canEdit && (
@@ -140,9 +139,9 @@ export default function ZonaWorkshopPage() {
                 type="button"
                 onClick={handleManualSave}
                 disabled={zonesSyncStatus === "saving"}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#16191e] text-white hover:bg-zinc-800 cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-60"
               >
-                <Save className="w-3.5 h-3.5 text-[#f18f38]" />
+                <Save className="w-3.5 h-3.5 text-[#f18f38]" strokeWidth={1.5} />
                 <span>Simpan Zona</span>
               </button>
             )}
@@ -150,26 +149,26 @@ export default function ZonaWorkshopPage() {
               <button
                 type="button"
                 onClick={handleAddZone}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#f18f38] text-white hover:bg-[#d97724] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#f18f38] text-[#141416] hover:bg-[#df7e29] transition-colors duration-150 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Tambah Zona
               </button>
             )}
             <button
               type="button"
               onClick={handleCopyJson}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-black/[0.08] bg-white text-[#525252] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer"
             >
               {copiedJson ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>JSON Disalin</span>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.5} />
+                  <span>Disalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Export JSON Zona</span>
+                  <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Export JSON</span>
                 </>
               )}
             </button>
@@ -180,9 +179,9 @@ export default function ZonaWorkshopPage() {
                   setDirty(true);
                   setZones(DEFAULT_ZONES);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-black/[0.08] bg-white text-[#525252] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Reset Default
               </button>
             )}
@@ -198,21 +197,21 @@ export default function ZonaWorkshopPage() {
                 key={cam.id}
                 type="button"
                 onClick={() => setSelectedCameraId(cam.id)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 h-8 px-3 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
                   isActive
-                    ? "bg-[#16191e] text-white shadow-xs"
-                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                    ? "bg-[#171717] text-white"
+                    : "bg-white text-[#525252] border border-black/[0.08] hover:bg-[#f4f4f5]"
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
-                <span>{cam.name} • {cam.location}</span>
+                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-[#a3a3a3]"}`} />
+                <span>{cam.name} · {cam.location}</span>
               </button>
             );
           })}
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className="xl:col-span-8 bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs">
+          <div className="xl:col-span-8 bg-white rounded-lg border border-black/[0.08] p-3.5">
             <CctvCanvas
               cameraId={currentCamera.id}
               cameraName={currentCamera.name}
@@ -229,11 +228,11 @@ export default function ZonaWorkshopPage() {
             />
           </div>
 
-          <div className="xl:col-span-4 bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Layers className="w-4 h-4 text-slate-600" />
-              <span>
-                Daftar Zona • {currentCamera.name} (
+          <div className="xl:col-span-4 bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+              <Layers className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+              <span className="tabular-nums">
+                Daftar Zona · {currentCamera.name} (
                 {zones.filter((z) => z.cameraId === currentCamera.id).length})
               </span>
             </div>
@@ -247,10 +246,10 @@ export default function ZonaWorkshopPage() {
                   <div
                     key={zone.id}
                     onClick={() => setSelectedZoneId(zone.id)}
-                    className={`p-3 rounded-xl border transition-colors cursor-pointer space-y-2 ${
+                    className={`p-3 rounded-lg border transition-colors duration-150 cursor-pointer space-y-2 ${
                       isSelected
-                        ? "border-[#f18f38] bg-orange-50/50"
-                        : "border-slate-200 bg-slate-50/60 hover:bg-slate-50"
+                        ? "border-[#f18f38] bg-[#fff7ed]"
+                        : "border-black/[0.08] bg-[#fafafa] hover:bg-[#f4f4f5]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -286,7 +285,7 @@ export default function ZonaWorkshopPage() {
                               )
                             );
                           }}
-                          className="text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded px-2 py-1 w-36"
+                          className="text-xs font-medium text-[#171717] bg-white border border-black/[0.10] rounded-md px-2 h-7 w-36 outline-none focus:border-[#f18f38]"
                         />
                       </div>
                       {canEdit && (
@@ -296,14 +295,14 @@ export default function ZonaWorkshopPage() {
                             e.stopPropagation();
                             handleDeleteZone(zone.id);
                           }}
-                          className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="p-1.5 rounded-md text-[#737373] hover:text-red-600 hover:bg-red-50 transition-colors duration-150 cursor-pointer"
                           title="Hapus zona"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                         </button>
                       )}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500">
+                    <div className="text-[11px] font-mono text-[#737373] tabular-nums">
                       {zone.points
                         .map((p) => `(${p.x}%, ${p.y}%)`)
                         .join(" → ")}
