@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     null
   );
   const [loading, setLoading] = useState<boolean>(true);
+  const lastSyncedAtRef = useRef<number>(0);
 
   const refreshSession = useCallback(async (): Promise<AuthUser | null> => {
     try {
@@ -64,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       const data = await res.json();
+      lastSyncedAtRef.current = Date.now();
       if (data && data.authenticated && data.user) {
         const nextRole = normalizeRole(data.user.role);
         const nextUser: AuthUser = {
@@ -90,9 +93,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Avoid re-fetching DB permissions on every route click when already cached recently
   useEffect(() => {
-    refreshSession();
-  }, [pathname, refreshSession]);
+    if (pathname === "/login" && lastSyncedAtRef.current > 0) return;
+    const isStale = Date.now() - lastSyncedAtRef.current > 60_000;
+    if (!user || isStale) {
+      refreshSession();
+    }
+  }, [pathname, user, refreshSession]);
 
   // Redirect to /login if session was revoked in DB or missing on protected pages
   useEffect(() => {

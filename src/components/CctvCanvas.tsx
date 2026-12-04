@@ -23,6 +23,10 @@ interface CctvCanvasProps {
   onDetectionsChange?: (boxes: DetectionBox[], videoTime?: number) => void;
 }
 
+const VIDEO_COORD_W = 1282;
+const VIDEO_COORD_H = 720;
+const TRACK_CACHE = new Map<string, Array<{ time: number; boxes: DetectionBox[] }>>();
+
 function getInterpolatedBoxes(
   timeline: Array<{ time: number; boxes: DetectionBox[] }>,
   currentTime: number
@@ -56,7 +60,9 @@ function getInterpolatedBoxes(
     const bx = box.x + box.w / 2;
     const by = box.y + box.h / 2;
     let bestIdx = -1;
-    let bestDist = 12; // max 12% screen shift between keyframes
+    let bestDist = 4.5; // tight radius (% of frame) so boxes never jump between different mechanics
+
+    // First pass: same-label nearest mechanic within tight radius
     for (let j = 0; j < nextFrame.boxes.length; j++) {
       if (usedNext.has(j)) continue;
       const nb = nextFrame.boxes[j];
@@ -70,11 +76,28 @@ function getInterpolatedBoxes(
       }
     }
 
+    // Second pass: stationary mechanic whose activity label toggled between keyframes
+    if (bestIdx < 0) {
+      let bestAnyDist = 2.8;
+      for (let j = 0; j < nextFrame.boxes.length; j++) {
+        if (usedNext.has(j)) continue;
+        const nb = nextFrame.boxes[j];
+        const nbx = nb.x + nb.w / 2;
+        const nby = nb.y + nb.h / 2;
+        const dist = Math.hypot(nbx - bx, nby - by);
+        if (dist < bestAnyDist) {
+          bestAnyDist = dist;
+          bestIdx = j;
+        }
+      }
+    }
+
     if (bestIdx >= 0) {
       usedNext.add(bestIdx);
       const nb = nextFrame.boxes[bestIdx];
       result.push({
         ...box,
+        label: alpha < 0.5 ? box.label : nb.label,
         x: box.x + (nb.x - box.x) * alpha,
         y: box.y + (nb.y - box.y) * alpha,
         w: box.w + (nb.w - box.w) * alpha,
@@ -132,7 +155,7 @@ export function CctvCanvas({
 
   // Real-time track from mod2.pt inference
   const [timeline, setTimeline] = useState<Array<{ time: number; boxes: DetectionBox[] }>>([]);
-  const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>(detections);
+  const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>([]);
 
   useEffect(() => {
     if (useExternalDetections) return;
@@ -152,18 +175,33 @@ export function CctvCanvas({
 
     let cancelled = false;
     lastReportedTimeRef.current = null;
+    setTimeline([]);
+    setCurrentBoxes([]);
+
+    const cached = TRACK_CACHE.get(trackUrl);
+    if (cached && cached.length > 0) {
+      setTimeline(cached);
+      const videoTime = videoRef.current?.currentTime ?? cached[0].time;
+      const initialBoxes = getInterpolatedBoxes(cached, videoTime);
+      lastReportedTimeRef.current = videoTime;
+      setCurrentBoxes(initialBoxes);
+      onDetectionsChangeRef.current?.(initialBoxes, videoTime);
+      return;
+    }
 
     fetch(trackUrl)
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
-        if (data && data.timeline) {
+        if (data && Array.isArray(data.timeline)) {
+          TRACK_CACHE.set(trackUrl, data.timeline);
           setTimeline(data.timeline);
-          if (data.timeline.length > 0 && data.timeline[0].boxes) {
-            const firstBoxes = data.timeline[0].boxes;
-            lastReportedTimeRef.current = data.timeline[0].time;
-            setCurrentBoxes(firstBoxes);
-            onDetectionsChangeRef.current?.(firstBoxes, data.timeline[0].time);
+          if (data.timeline.length > 0) {
+            const videoTime = videoRef.current?.currentTime ?? data.timeline[0].time;
+            const initialBoxes = getInterpolatedBoxes(data.timeline, videoTime);
+            lastReportedTimeRef.current = videoTime;
+            setCurrentBoxes(initialBoxes);
+            onDetectionsChangeRef.current?.(initialBoxes, videoTime);
           }
         }
       })
@@ -174,13 +212,14 @@ export function CctvCanvas({
     };
   }, [cameraId, streamUrl, useExternalDetections]);
 
-  const syncBoxesToVideo = () => {
+  const syncBoxesToVideo = (force = false) => {
     if (!videoRef.current || timeline.length === 0) return;
     const currentTime = videoRef.current.currentTime;
-    // Update at ~10 Hz (every 0.09s) matching the 10 FPS video stream
+    // Update smoothly (~25 Hz cap) so boxes stay pinned to every 10 FPS video frame
     if (
+      !force &&
       lastReportedTimeRef.current !== null &&
-      Math.abs(currentTime - lastReportedTimeRef.current) < 0.09
+      Math.abs(currentTime - lastReportedTimeRef.current) < 0.04
     ) {
       return;
     }
@@ -189,7 +228,7 @@ export function CctvCanvas({
     setCurrentBoxes(interpolated);
 
     const now = performance.now();
-    if (now - lastParentNotifyRef.current >= 400) {
+    if (force || now - lastParentNotifyRef.current >= 400) {
       lastParentNotifyRef.current = now;
       onDetectionsChangeRef.current?.(interpolated, currentTime);
     }
@@ -207,10 +246,10 @@ export function CctvCanvas({
   }, [timeline, useExternalDetections]);
 
   useEffect(() => {
-    if (timeline.length === 0 || useExternalDetections) {
+    if ((!streamUrl && timeline.length === 0) || useExternalDetections) {
       setCurrentBoxes(detections);
     }
-  }, [detections, timeline, useExternalDetections]);
+  }, [detections, streamUrl, timeline, useExternalDetections]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -230,6 +269,8 @@ export function CctvCanvas({
 
   const activeBoxes = useExternalDetections
     ? detections
+    : streamUrl
+    ? currentBoxes
     : currentBoxes.length > 0
     ? currentBoxes
     : detections;
@@ -240,13 +281,34 @@ export function CctvCanvas({
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingVertex || !containerRef.current || !onUpdateZonePoints) return;
     const rect = containerRef.current.getBoundingClientRect();
+    // Account for xMidYMid meet centering inside container
+    const targetAspect = VIDEO_COORD_W / VIDEO_COORD_H;
+    const containerAspect = rect.width / Math.max(1, rect.height);
+    let contentW = rect.width;
+    let contentH = rect.height;
+    let offsetX = 0;
+    let offsetY = 0;
+    if (containerAspect > targetAspect) {
+      contentW = rect.height * targetAspect;
+      offsetX = (rect.width - contentW) / 2;
+    } else if (containerAspect < targetAspect) {
+      contentH = rect.width / targetAspect;
+      offsetY = (rect.height - contentH) / 2;
+    }
+
     const x = Math.max(
       2,
-      Math.min(98, Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1)))
+      Math.min(
+        98,
+        Number((((e.clientX - rect.left - offsetX) / contentW) * 100).toFixed(1))
+      )
     );
     const y = Math.max(
       2,
-      Math.min(98, Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1)))
+      Math.min(
+        98,
+        Number((((e.clientY - rect.top - offsetY) / contentH) * 100).toFixed(1))
+      )
     );
 
     const targetZone = zones.find((z) => z.id === draggingVertex.zoneId);
@@ -265,27 +327,29 @@ export function CctvCanvas({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full rounded-lg overflow-hidden bg-slate-900 border border-slate-700/80 select-none ${
+      className={`relative w-full rounded-lg overflow-hidden bg-black border border-slate-700/80 select-none ${
         fillContainer ? "h-full min-h-[240px]" : "aspect-video"
       }`}
     >
       {/* Video Background (or SVG fallback / Mobile Telemetry backdrop) */}
       {streamUrl && !useExternalDetections ? (
         <video
+          key={streamUrl}
           ref={videoRef}
           src={streamUrl}
           autoPlay
           loop
           muted
           playsInline
-          onSeeked={syncBoxesToVideo}
-          className="absolute inset-0 w-full h-full object-cover"
+          onLoadedData={() => syncBoxesToVideo(true)}
+          onSeeked={() => syncBoxesToVideo(true)}
+          className="absolute inset-0 w-full h-full object-contain object-center"
         />
       ) : (
         <svg
           viewBox="0 0 1000 562"
-          className="w-full h-full object-cover"
-          preserveAspectRatio="xMidYMid slice"
+          className="w-full h-full"
+          preserveAspectRatio="xMidYMid meet"
         >
           <defs>
             <linearGradient id={`floor-${cameraId}`} x1="0" y1="0" x2="0" y2="1">
@@ -368,10 +432,10 @@ export function CctvCanvas({
         </div>
       )}
 
-      {/* Interactive SVG Overlay for Zones & Detections */}
+      {/* Interactive SVG Overlay for Zones & Detections (locked 1282x720 meet aspect ratio with object-contain video) */}
       <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
+        viewBox={`0 0 ${VIDEO_COORD_W} ${VIDEO_COORD_H}`}
+        preserveAspectRatio="xMidYMid meet"
         className="absolute inset-0 w-full h-full"
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -380,12 +444,21 @@ export function CctvCanvas({
         {/* Polygon Zones */}
         {showZones &&
           zones.map((zone) => {
-            const ptsStr = zone.points.map((p) => `${p.x},${p.y}`).join(" ");
+            const ptsStr = zone.points
+              .map(
+                (p) =>
+                  `${(p.x / 100) * VIDEO_COORD_W},${(p.y / 100) * VIDEO_COORD_H}`
+              )
+              .join(" ");
             const isSelected = selectedZoneId === zone.id;
             const labelX =
-              zone.points.reduce((acc, p) => acc + p.x, 0) / zone.points.length;
+              (zone.points.reduce((acc, p) => acc + p.x, 0) /
+                zone.points.length /
+                100) *
+              VIDEO_COORD_W;
             const labelY =
-              Math.max(...zone.points.map((p) => p.y)) - 3;
+              (Math.max(...zone.points.map((p) => p.y)) / 100) * VIDEO_COORD_H -
+              22;
 
             return (
               <g key={zone.id}>
@@ -394,7 +467,7 @@ export function CctvCanvas({
                   fill={zone.color}
                   fillOpacity={isSelected ? 0.22 : 0.12}
                   stroke={zone.color}
-                  strokeWidth={isSelected ? 2 : 1.2}
+                  strokeWidth={isSelected ? 2.2 : 1.4}
                   vectorEffect="non-scaling-stroke"
                   className={isEditingZones ? "cursor-pointer" : ""}
                   onClick={() => isEditingZones && onSelectZone?.(zone.id)}
@@ -404,19 +477,19 @@ export function CctvCanvas({
                 {!compact && (
                   <g className="pointer-events-none">
                     <rect
-                      x={Math.max(2, labelX - 11)}
-                      y={Math.min(84, labelY - 3)}
-                      width={22}
-                      height={4.8}
-                      rx={1}
+                      x={Math.max(24, labelX - 140)}
+                      y={Math.min(VIDEO_COORD_H - 56, labelY - 22)}
+                      width={280}
+                      height={34}
+                      rx={7}
                       fill={zone.color}
                       fillOpacity={0.92}
                     />
                     <text
-                      x={Math.max(13, labelX)}
-                      y={Math.min(87.2, labelY + 0.3)}
+                      x={Math.max(164, labelX)}
+                      y={Math.min(VIDEO_COORD_H - 33, labelY + 1)}
                       textAnchor="middle"
-                      fontSize="2.2"
+                      fontSize="16"
                       fontWeight="700"
                       fill="#0f172a"
                     >
@@ -430,12 +503,12 @@ export function CctvCanvas({
                   zone.points.map((pt, idx) => (
                     <circle
                       key={`${zone.id}-pt-${idx}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={1.35}
+                      cx={(pt.x / 100) * VIDEO_COORD_W}
+                      cy={(pt.y / 100) * VIDEO_COORD_H}
+                      r={10}
                       fill="#ffffff"
                       stroke={zone.color}
-                      strokeWidth={0.6}
+                      strokeWidth={4.5}
                       className="cursor-grab active:cursor-grabbing"
                       onPointerDown={(e) => {
                         e.stopPropagation();
@@ -461,42 +534,46 @@ export function CctvCanvas({
             const strokeColor = colorMap[det.label] ?? "#0089b6";
             const tagBg = strokeColor;
             const labelText = `${det.label} ${Math.round(det.confidence * 100)}%`;
-            // Calculate proportional slim tag width
-            const tagWidth = Math.max(6.5, labelText.length * 0.68);
+            const bx = (det.x / 100) * VIDEO_COORD_W;
+            const by = (det.y / 100) * VIDEO_COORD_H;
+            const bw = (det.w / 100) * VIDEO_COORD_W;
+            const bh = (det.h / 100) * VIDEO_COORD_H;
+            const tagWidth = Math.max(76, labelText.length * 8.2);
+            const tagHeight = 20;
 
             return (
               <g key={det.id} className="pointer-events-none">
                 {/* Thin, crisp, non-obtrusive YOLO bounding box */}
                 <rect
-                  x={det.x}
-                  y={det.y}
-                  width={det.w}
-                  height={det.h}
+                  x={bx}
+                  y={by}
+                  width={bw}
+                  height={bh}
                   fill={strokeColor}
                   fillOpacity={0.05}
                   stroke={strokeColor}
-                  strokeWidth={1.2}
+                  strokeWidth={1.6}
                   vectorEffect="non-scaling-stroke"
-                  rx={0.2}
+                  rx={3}
                 />
 
                 {/* Sleek, compact label tag directly above bbox */}
                 <rect
-                  x={det.x}
-                  y={Math.max(0.5, det.y - 2.5)}
+                  x={bx}
+                  y={Math.max(4, by - tagHeight - 2)}
                   width={tagWidth}
-                  height={2.2}
-                  rx={0.4}
+                  height={tagHeight}
+                  rx={4}
                   fill={tagBg}
                   fillOpacity={0.92}
                 />
                 <text
-                  x={det.x + 0.6}
-                  y={Math.max(2.1, det.y - 0.8)}
-                  fontSize="1.25"
+                  x={bx + 7}
+                  y={Math.max(18, by - 7)}
+                  fontSize="12.5"
                   fontWeight="600"
                   fill="#ffffff"
-                  letterSpacing="0.02em"
+                  letterSpacing="0.2"
                 >
                   {labelText}
                 </text>

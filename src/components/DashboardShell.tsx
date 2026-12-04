@@ -127,6 +127,7 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-medium transition-all ${
                     active
@@ -135,11 +136,11 @@ export function DashboardShell({
                   }`}
                 >
                   {active && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#6fb43f]" />
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#f18f38]" />
                   )}
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      active ? "text-[#38bdf8]" : "text-slate-400"
+                      active ? "text-[#f18f38]" : "text-slate-400"
                     }`}
                   />
                   <span>{item.label}</span>

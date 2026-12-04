@@ -6,8 +6,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useAuth } from "@/context/AuthContext";
 import {
   DEFAULT_CAMERAS,
   DEFAULT_DETECTIONS_BY_CAMERA,
@@ -31,6 +33,8 @@ import {
 interface WorkshopContextValue {
   zones: Zone[];
   setZones: React.Dispatch<React.SetStateAction<Zone[]>>;
+  saveZones: (nextZones: Zone[]) => Promise<boolean>;
+  zonesSyncStatus: "idle" | "saving" | "saved" | "error";
   cameras: CameraFeed[];
   setCameras: React.Dispatch<React.SetStateAction<CameraFeed[]>>;
   detectionsByCamera: Record<string, DetectionBox[]>;
@@ -75,7 +79,12 @@ function readStored<T>(key: string, fallback: T): T {
 }
 
 export function WorkshopProvider({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const [zones, setZones] = useState<Zone[]>(DEFAULT_ZONES);
+  const [zonesSyncStatus, setZonesSyncStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const zonesRevisionRef = useRef(0);
   const [cameras, setCameras] = useState<CameraFeed[]>(DEFAULT_CAMERAS);
   const [detectionsByCamera, setDetectionsByCamera] = useState<
     Record<string, DetectionBox[]>
@@ -116,6 +125,70 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     setModels(fixedModels);
     setSettings(readStored(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
     setHydrated(true);
+  }, []);
+
+  // Load authoritative zones from Neon PostgreSQL once authenticated
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const revAtStart = zonesRevisionRef.current;
+
+    fetch("/api/zones", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          cancelled ||
+          !data?.ok ||
+          !Array.isArray(data.zones) ||
+          data.zones.length === 0
+        ) {
+          return;
+        }
+        // Only apply DB load if user hasn't edited zones locally mid-flight
+        if (zonesRevisionRef.current === revAtStart) {
+          setZones(data.zones);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
+  const setZonesTracked: React.Dispatch<React.SetStateAction<Zone[]>> =
+    useCallback((updater) => {
+      zonesRevisionRef.current += 1;
+      setZonesSyncStatus("idle");
+      setZones(updater);
+    }, []);
+
+  const saveZones = useCallback(async (nextZones: Zone[]): Promise<boolean> => {
+    const rev = zonesRevisionRef.current;
+    setZonesSyncStatus("saving");
+    try {
+      const res = await fetch("/api/zones", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ zones: nextZones }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setZonesSyncStatus("error");
+        return false;
+      }
+      if (
+        Array.isArray(data.zones) &&
+        zonesRevisionRef.current === rev
+      ) {
+        setZones(data.zones);
+      }
+      setZonesSyncStatus("saved");
+      return true;
+    } catch {
+      setZonesSyncStatus("error");
+      return false;
+    }
   }, []);
 
   useEffect(() => {
@@ -255,7 +328,9 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     <WorkshopContext.Provider
       value={{
         zones,
-        setZones,
+        setZones: setZonesTracked,
+        saveZones,
+        zonesSyncStatus,
         cameras,
         setCameras,
         detectionsByCamera,

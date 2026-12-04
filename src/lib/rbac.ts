@@ -14,9 +14,15 @@ import {
   UserRole,
 } from "@/lib/rbac-shared";
 
+let defaultRolesEnsured = false;
+
 export async function ensureDefaultRbacRoles() {
+  if (defaultRolesEnsured) return;
   const count = await prisma.rbacRole.count();
-  if (count > 0) return;
+  if (count > 0) {
+    defaultRolesEnsured = true;
+    return;
+  }
 
   for (const def of DEFAULT_ROLE_DEFINITIONS) {
     await prisma.rbacRole.upsert({
@@ -32,6 +38,7 @@ export async function ensureDefaultRbacRoles() {
       },
     });
   }
+  defaultRolesEnsured = true;
 }
 
 export async function getRolePermissionsFromDb(

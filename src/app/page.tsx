@@ -337,6 +337,7 @@ export default function OverviewPage() {
 
           <Link
             href="/live-cctv"
+            prefetch={true}
             title="Lihat Semua CCTV Bersamaan (Dual View)"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#101216] hover:bg-slate-800 border border-zinc-800 hover:border-slate-700 text-xs text-slate-300 font-medium transition-colors"
           >
@@ -369,6 +370,7 @@ export default function OverviewPage() {
           {canMenu("role_permission", "view") ? (
             <Link
               href="/role-permission"
+              prefetch={true}
               title="Kelola Role & Permission RBAC"
               className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
@@ -379,6 +381,7 @@ export default function OverviewPage() {
           {can("cv:configure") ? (
             <Link
               href="/cv-config"
+              prefetch={true}
               title="Buka Vision Studio & Pengaturan"
               className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
@@ -387,6 +390,7 @@ export default function OverviewPage() {
           ) : (
             <Link
               href="/laporan"
+              prefetch={true}
               title="Lihat Laporan Aktivitas"
               className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
             >
