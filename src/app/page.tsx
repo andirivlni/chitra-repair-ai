@@ -82,7 +82,7 @@ function getLabelBadgeClasses(label: string): { badge: string; dot: string } {
 }
 
 export default function OverviewPage() {
-  const { user, role, can, canMenu, logout } = useAuth();
+  const { user, role, can, logout } = useAuth();
   const {
     zones,
     cameras,
@@ -249,27 +249,28 @@ export default function OverviewPage() {
       className="h-screen w-screen overflow-hidden bg-[#101216] text-slate-100 flex flex-col font-sans select-none"
     >
       {/* Top Operations Header Bar */}
-      <header className="h-14 px-4 sm:px-5 bg-[#16191e] border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0 relative z-30">
+      <header className="h-14 px-4 sm:px-5 bg-[#16191e] border-b border-zinc-800 flex items-center justify-between gap-4 shrink-0 relative z-30">
         {/* Brand & Active Camera */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="bg-[#17181d] px-2.5 py-1 rounded border border-slate-700 flex items-center shrink-0">
+        <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div className="bg-[#17181d] h-8 px-2.5 rounded-lg border border-zinc-700/80 flex items-center shrink-0">
             <img
               src="/rayip-logo.png"
               alt="RAYIP Logo"
-              className="h-6 w-auto object-contain"
+              className="h-5 w-auto object-contain"
             />
           </div>
-          <div className="h-6 w-px bg-slate-800 hidden sm:block" />
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-slate-100 tracking-tight truncate">
-              RAYIP — Workshop Repair Monitoring
+          <div className="h-5 w-px bg-zinc-800 hidden sm:block" />
+          <div className="min-w-0 leading-tight">
+            <div className="text-[13px] font-bold text-slate-100 tracking-tight truncate">
+              Workshop Repair Monitoring
             </div>
-            <div className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+            <div className="text-[10px] text-slate-400 flex items-center gap-1.5 truncate mt-0.5">
               <span className="text-slate-300 font-medium">
                 {currentCamera.name} • {currentCamera.location}
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="text-emerald-400 font-mono text-[10px]">
+              <span className="text-zinc-600">•</span>
+              <span className="inline-flex items-center gap-1 text-emerald-400 font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 ONLINE 10FPS
               </span>
             </div>
@@ -277,8 +278,8 @@ export default function OverviewPage() {
         </div>
 
         {/* Center Controls: Camera Selector + Overlay Toggles + Dual View */}
-        <div className="hidden md:flex items-center gap-2">
-          <div className="flex items-center bg-[#101216] p-0.5 rounded-md border border-zinc-800 text-xs">
+        <div className="hidden lg:flex items-center gap-2">
+          <div className="h-8 flex items-center bg-[#101216] p-0.5 rounded-lg border border-zinc-800 text-xs">
             {cameras
               .filter((c) => c.status === "online")
               .map((cam) => {
@@ -288,10 +289,10 @@ export default function OverviewPage() {
                     key={cam.id}
                     type="button"
                     onClick={() => setSelectedCameraId(cam.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-semibold transition-colors cursor-pointer ${
+                    className={`h-7 flex items-center gap-1.5 px-3 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       isActive
                         ? "bg-[#f18f38] text-white"
-                        : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
+                        : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
                     }`}
                   >
                     <span
@@ -299,65 +300,65 @@ export default function OverviewPage() {
                         isActive ? "bg-white" : "bg-emerald-500"
                       }`}
                     />
-                    <span>
-                      {cam.name} • {cam.location}
-                    </span>
+                    <span>{cam.name}</span>
                   </button>
                 );
               })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowZones((v) => !v)}
-            title="Tampilkan atau sembunyikan area zona deteksi"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
-              showZones
-                ? "bg-[#f18f38]/20 text-amber-300 border-[#f18f38]/60"
-                : "bg-[#101216] text-slate-400 border-zinc-800 hover:text-slate-200 hover:border-slate-700"
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Zona {showZones ? "ON" : "OFF"}</span>
-          </button>
+          <div className="h-8 flex items-center bg-[#101216] p-0.5 rounded-lg border border-zinc-800 text-xs gap-0.5">
+            <button
+              type="button"
+              onClick={() => setShowZones((v) => !v)}
+              title="Tampilkan atau sembunyikan area zona deteksi"
+              className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                showZones
+                  ? "bg-[#f18f38]/20 text-amber-300"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Zona {showZones ? "ON" : "OFF"}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowDetections((v) => !v)}
-            title="Tampilkan atau sembunyikan bounding box deteksi"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
-              showDetections
-                ? "bg-emerald-950/60 text-emerald-300 border-emerald-700/70"
-                : "bg-[#101216] text-slate-400 border-zinc-800 hover:text-slate-200 hover:border-slate-700"
-            }`}
-          >
-            <Scan className="w-3.5 h-3.5" />
-            <span>Deteksi {showDetections ? "ON" : "OFF"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowDetections((v) => !v)}
+              title="Tampilkan atau sembunyikan bounding box deteksi"
+              className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                showDetections
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+              }`}
+            >
+              <Scan className="w-3.5 h-3.5" />
+              <span>Deteksi {showDetections ? "ON" : "OFF"}</span>
+            </button>
 
-          <Link
-            href="/live-cctv"
-            prefetch={true}
-            title="Lihat Semua CCTV Bersamaan (Dual View)"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#101216] hover:bg-slate-800 border border-zinc-800 hover:border-slate-700 text-xs text-slate-300 font-medium transition-colors"
-          >
-            <Eye className="w-3.5 h-3.5 text-slate-400" />
-            <span>Dual View</span>
-          </Link>
+            <Link
+              href="/live-cctv"
+              prefetch={true}
+              title="Lihat Semua CCTV Bersamaan (Dual View)"
+              className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md text-slate-300 hover:text-white hover:bg-white/5 font-medium transition-colors whitespace-nowrap"
+            >
+              <Eye className="w-3.5 h-3.5 text-slate-400" />
+              <span>Dual View</span>
+            </Link>
+          </div>
         </div>
 
         {/* Right Info & Actions */}
-        <div className="flex items-center gap-2.5">
-          <div className="text-right font-mono text-xs hidden xl:block mr-1">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="text-right font-mono text-[11px] leading-tight hidden xl:block mr-1">
             <div className="text-slate-200 font-medium">{clockText}</div>
-            <div className="text-[11px] text-slate-400">{selectedShift}</div>
+            <div className="text-[10px] text-slate-400">{selectedShift}</div>
           </div>
 
           <button
             type="button"
             onClick={() => setShowZones((v) => !v)}
             title="Tampilkan atau sembunyikan zona"
-            className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border cursor-pointer ${
+            className={`lg:hidden h-8 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-medium border cursor-pointer ${
               showZones
                 ? "bg-[#f18f38]/20 text-amber-300 border-[#f18f38]/60"
                 : "bg-[#101216] text-slate-400 border-zinc-800"
@@ -367,43 +368,21 @@ export default function OverviewPage() {
             <span>Zona</span>
           </button>
 
-          {canMenu("role_permission", "view") ? (
-            <Link
-              href="/role-permission"
-              prefetch={true}
-              title="Kelola Role & Permission RBAC"
-              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#6fb43f]" />
-            </Link>
-          ) : null}
-
-          {can("cv:configure") ? (
-            <Link
-              href="/cv-config"
-              prefetch={true}
-              title="Buka Vision Studio & Pengaturan"
-              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-            </Link>
-          ) : (
-            <Link
-              href="/laporan"
-              prefetch={true}
-              title="Lihat Laporan Aktivitas"
-              className="p-2 rounded-md bg-[#101216] border border-zinc-800 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4" />
-            </Link>
-          )}
+          <Link
+            href={can("cv:configure") ? "/cv-config" : "/laporan"}
+            prefetch={true}
+            title={can("cv:configure") ? "Menu & Pengaturan" : "Lihat Laporan"}
+            className="h-8 w-8 flex items-center justify-center rounded-lg bg-[#101216] border border-zinc-800 hover:bg-white/5 hover:border-zinc-700 text-slate-300 hover:text-white transition-colors"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </Link>
 
           {user && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#101216] border border-zinc-800 text-xs">
-              <span className="text-slate-300 font-medium max-w-[110px] truncate">
+            <div className="h-8 hidden sm:flex items-center gap-1.5 px-2.5 rounded-lg bg-[#101216] border border-zinc-800 text-xs">
+              <span className="text-slate-200 font-medium max-w-[100px] truncate">
                 {user.name}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-[#f18f38]/20 text-amber-300 font-mono text-[10px] font-bold uppercase">
+              <span className="px-1.5 py-0.5 rounded bg-[#f18f38]/20 text-amber-300 font-mono text-[10px] font-bold uppercase leading-none">
                 {getRoleLabel(role)}
               </span>
             </div>
@@ -413,7 +392,7 @@ export default function OverviewPage() {
             type="button"
             onClick={logout}
             title="Logout"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#101216] hover:bg-rose-950/70 border border-zinc-800 hover:border-rose-700/70 text-slate-300 hover:text-rose-200 text-xs font-medium cursor-pointer transition-colors"
+            className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg bg-[#101216] hover:bg-rose-950/70 border border-zinc-800 hover:border-rose-700/70 text-slate-300 hover:text-rose-200 text-xs font-medium cursor-pointer transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Logout</span>
@@ -423,7 +402,7 @@ export default function OverviewPage() {
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? "Keluar Fullscreen" : "Layar Penuh (TV)"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold cursor-pointer transition-colors"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-lg bg-[#f18f38] hover:bg-[#d97724] text-white text-xs font-semibold cursor-pointer transition-colors"
           >
             {isFullscreen ? (
               <>
