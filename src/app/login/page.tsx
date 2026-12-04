@@ -174,7 +174,7 @@ function LoginFormContent() {
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
               Workshop Repair Productivity Monitoring — Sistem pemantauan
-              aktivitas workshop dan CCTV terintegrasi PT Chitra Paratama.
+              aktivitas workshop dan CCTV terintegrasi berbasis Computer Vision.
             </p>
           </div>
         </div>
@@ -195,7 +195,7 @@ function LoginFormContent() {
             <div>
               <h1 className="text-lg font-bold text-[#16191e]">RAYIP</h1>
               <p className="text-xs text-slate-500">
-                Workshop Repair Monitoring — PT Chitra Paratama
+                Workshop Repair Monitoring
               </p>
             </div>
           </div>
@@ -318,7 +318,7 @@ function LoginFormContent() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@chitraparatama.co.id"
+                    placeholder="nama@email.com"
                     className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-slate-300 focus:border-[#f18f38] focus:ring-2 focus:ring-[#f18f38]/15 outline-none text-slate-900 placeholder:text-slate-400"
                   />
                 </div>

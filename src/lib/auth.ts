@@ -4,20 +4,28 @@ import { prisma } from "@/lib/prisma";
 
 const resolvedBaseUrl =
   process.env.BETTER_AUTH_URL ||
-  (process.env.VERCEL_URL
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
     ? `https://${process.env.VERCEL_URL}`
     : "http://localhost:3000");
+
+const dynamicTrustedOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "https://*.vercel.app",
+  ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+  ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+    : []),
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+];
 
 export const auth = betterAuth({
   baseURL: resolvedBaseUrl,
   secret:
-    process.env.BETTER_AUTH_SECRET || "chitra-repair-ai-super-secret-key-2026",
-  trustedOrigins: [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "https://chitra-repair-ai.vercel.app",
-    "https://*.vercel.app",
-  ],
+    process.env.BETTER_AUTH_SECRET || "rayip-workshop-ai-super-secret-key-2026",
+  trustedOrigins: dynamicTrustedOrigins,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),

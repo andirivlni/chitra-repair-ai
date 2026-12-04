@@ -309,10 +309,10 @@ export const DEFAULT_MODELS: AIModelConfig[] = [
 ];
 
 export const DEFAULT_SETTINGS: WorkshopSettings = {
-  companyName: "PT Chitra Paratama",
+  companyName: "Operational AI",
   workshopName: "Workshop Repair",
   dataMode: "simulation",
-  afiVisionWebhookSecret: "chitra-afi-vision-dev",
+  afiVisionWebhookSecret: "rayip-afi-vision-dev",
   shiftSchedules: {
     "Shift 1": "07:00 - 15:00",
     "Shift 2": "15:00 - 23:00",

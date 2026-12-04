@@ -806,7 +806,7 @@ export default function OverviewPage() {
         <div className="text-[11px] text-slate-500 hidden sm:flex items-center gap-3">
           <span>Model: mod2.pt (4 Classes)</span>
           <span>|</span>
-          <span>RAYIP • PT CHITRA PARATAMA</span>
+          <span>RAYIP • WORKSHOP REPAIR MONITORING</span>
         </div>
       </footer>
     </div>

@@ -778,7 +778,7 @@ export default function UserManagementPage() {
                   required
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value)}
-                  placeholder="nama@chitraparatama.co.id"
+                  placeholder="nama@email.com"
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 outline-none focus:border-[#f18f38]"
                 />
               </div>
