@@ -176,53 +176,88 @@ export default function LiveCctvPage() {
   }, [activeCameras, focusedCamId]);
 
   const isFocusMode = Boolean(focusedCamId && displayedCameras.length === 1);
-  const combinedGaugeColor =
-    combinedKpis.ratio >= 75
-      ? "text-[#4cc38a]"
-      : combinedKpis.ratio >= 40
-      ? "text-[#f18f38]"
-      : "text-[#f87171]";
+
+  const shellCard = isFullscreen
+    ? "bg-[#141416] border-white/[0.08] text-[#ededed]"
+    : "bg-white border-black/[0.08] text-[#171717]";
+  const mutedText = isFullscreen ? "text-[#76767d]" : "text-[#737373]";
+  const subText = isFullscreen ? "text-[#a1a1a6]" : "text-[#525252]";
+  const hairline = isFullscreen ? "border-white/[0.08]" : "border-black/[0.06]";
+  const divider = isFullscreen ? "divide-white/[0.06]" : "divide-black/[0.06]";
+
+  const ratioTone = (ratio: number) => {
+    if (isFullscreen) {
+      return ratio >= 75
+        ? "text-[#4cc38a]"
+        : ratio >= 40
+        ? "text-[#f18f38]"
+        : "text-[#f87171]";
+    }
+    return ratio >= 75
+      ? "text-emerald-600"
+      : ratio >= 40
+      ? "text-[#c26213]"
+      : "text-rose-600";
+  };
 
   return (
-    <DashboardShell tvFit>
+    <DashboardShell>
       <div
         ref={wallRef}
-        className={`h-full min-h-0 flex flex-col gap-3 bg-[#0f0f11] text-[#ededed] ${
+        className={
           isFullscreen
-            ? "p-4"
-            : "rounded-xl border border-black/[0.12] p-3 lg:overflow-hidden"
-        }`}
+            ? "h-screen w-screen overflow-hidden flex flex-col gap-3 bg-[#0f0f11] p-4 text-[#ededed]"
+            : "space-y-4"
+        }
       >
-        {/* Dark Operations Toolbar */}
-        <div className="px-3.5 py-2.5 rounded-lg bg-[#141416] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        {/* Top Controls Bar */}
+        <div
+          className={`rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${shellCard}`}
+        >
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <h2 className="text-sm font-medium text-[#ededed] tracking-[-0.01em]">
-              Dual CCTV Operations
+            <h2 className="text-base font-medium tracking-[-0.01em]">
+              Live Dual CCTV Monitoring
             </h2>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#1b1b1f] border border-white/[0.08] text-[11px] font-medium text-[#ededed] tabular-nums">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-xs font-medium tabular-nums ${
+                isFullscreen
+                  ? "bg-[#1b1b1f] border-white/[0.08] text-[#ededed]"
+                  : "bg-[#f4f4f5] border-black/[0.08] text-[#525252]"
+              }`}
+            >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  onlineCount > 0 ? "bg-[#4cc38a]" : "bg-[#76767d]"
+                  onlineCount > 0 ? "bg-emerald-500" : "bg-[#a3a3a3]"
                 }`}
               />
               {onlineCount}/{activeCameras.length} online
             </span>
-            <span className="text-[11px] text-[#76767d] font-mono hidden sm:inline tabular-nums">
+            <span
+              className={`text-xs font-mono hidden sm:inline tabular-nums ${mutedText}`}
+            >
               {activeModelLabel} · conf{" "}
               {Math.round(activeModel.confidenceThreshold * 100)}%
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Dual / Focus Camera Selector */}
-            <div className="h-8 flex items-center bg-[#0f0f11] p-0.5 rounded-lg border border-white/[0.08] text-xs gap-0.5">
+            {/* Dual / Focus Camera Switcher */}
+            <div
+              className={`h-8 flex items-center p-0.5 rounded-md border text-xs gap-0.5 ${
+                isFullscreen
+                  ? "bg-[#0f0f11] border-white/[0.08]"
+                  : "bg-[#f4f4f5] border-black/[0.08]"
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setFocusedCamId(null)}
-                className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md font-medium transition-colors duration-150 cursor-pointer ${
+                className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded font-medium transition-colors duration-150 cursor-pointer ${
                   !focusedCamId
-                    ? "bg-[#f18f38] text-[#141416]"
-                    : "text-[#a1a1a6] hover:text-[#ededed] hover:bg-white/[0.04]"
+                    ? isFullscreen
+                      ? "bg-[#202024] text-[#ededed]"
+                      : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    : `${subText} hover:opacity-80`
                 }`}
               >
                 <Columns2 className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -235,10 +270,12 @@ export default function LiveCctvPage() {
                     key={cam.id}
                     type="button"
                     onClick={() => setFocusedCamId(cam.id)}
-                    className={`h-7 px-2.5 rounded-md font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    className={`h-7 px-2.5 rounded font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                       active
-                        ? "bg-[#f18f38] text-[#141416]"
-                        : "text-[#a1a1a6] hover:text-[#ededed] hover:bg-white/[0.04]"
+                        ? isFullscreen
+                          ? "bg-[#202024] text-[#ededed]"
+                          : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                        : `${subText} hover:opacity-80`
                     }`}
                   >
                     {cam.name}
@@ -248,48 +285,49 @@ export default function LiveCctvPage() {
             </div>
 
             {/* Overlay Toggles */}
-            <div className="h-8 flex items-center bg-[#0f0f11] p-0.5 rounded-lg border border-white/[0.08] text-xs gap-0.5">
-              <button
-                type="button"
-                onClick={() => setShowZones((v) => !v)}
-                className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md font-medium cursor-pointer transition-colors duration-150 ${
-                  showZones
-                    ? "bg-[#202024] text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#76767d] hover:text-[#ededed] hover:bg-white/[0.04]"
-                }`}
-              >
-                <Layers
-                  className={`w-3.5 h-3.5 ${
-                    showZones ? "text-[#f18f38]" : "text-[#76767d]"
-                  }`}
-                  strokeWidth={1.5}
-                />
-                <span>Zona</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDetections((v) => !v)}
-                className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md font-medium cursor-pointer transition-colors duration-150 ${
-                  showDetections
-                    ? "bg-[#202024] text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[#76767d] hover:text-[#ededed] hover:bg-white/[0.04]"
-                }`}
-              >
-                <Scan
-                  className={`w-3.5 h-3.5 ${
-                    showDetections ? "text-[#4cc38a]" : "text-[#76767d]"
-                  }`}
-                  strokeWidth={1.5}
-                />
-                <span>Deteksi</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowZones((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                showZones
+                  ? isFullscreen
+                    ? "bg-[#202024] text-[#ededed] border-white/[0.16]"
+                    : "bg-[#171717] text-white border-[#171717]"
+                  : isFullscreen
+                  ? "bg-[#141416] text-[#a1a1a6] border-white/[0.08] hover:bg-white/[0.04]"
+                  : "bg-white text-[#525252] border-black/[0.08] hover:bg-[#f4f4f5]"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Zona {showZones ? "ON" : "OFF"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDetections((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                showDetections
+                  ? isFullscreen
+                    ? "bg-[#202024] text-[#ededed] border-white/[0.16]"
+                    : "bg-[#171717] text-white border-[#171717]"
+                  : isFullscreen
+                  ? "bg-[#141416] text-[#a1a1a6] border-white/[0.08] hover:bg-white/[0.04]"
+                  : "bg-white text-[#525252] border-black/[0.08] hover:bg-[#f4f4f5]"
+              }`}
+            >
+              <Scan className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Deteksi {showDetections ? "ON" : "OFF"}</span>
+            </button>
 
             <button
               type="button"
               onClick={toggleFullscreen}
-              title={isFullscreen ? "Keluar fullscreen" : "Layar penuh TV Wall"}
-              className="h-8 w-8 flex items-center justify-center rounded-lg border border-white/[0.08] bg-[#141416] text-[#a1a1a6] hover:text-[#ededed] hover:bg-white/[0.06] cursor-pointer transition-colors duration-150"
+              title={isFullscreen ? "Keluar fullscreen" : "Mode TV Wall Fullscreen"}
+              className={`h-8 w-8 flex items-center justify-center rounded-md border transition-colors duration-150 cursor-pointer ${
+                isFullscreen
+                  ? "bg-[#141416] border-white/[0.08] text-[#a1a1a6] hover:bg-white/[0.06]"
+                  : "bg-white border-black/[0.08] text-[#525252] hover:bg-[#f4f4f5]"
+              }`}
             >
               {isFullscreen ? (
                 <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -302,8 +340,12 @@ export default function LiveCctvPage() {
 
         {/* Camera Feeds Grid */}
         <div
-          className={`grid gap-3 min-h-0 ${
-            isFocusMode ? "grid-cols-1 flex-1" : "grid-cols-1 lg:grid-cols-2 shrink-0"
+          className={`grid gap-4 ${
+            isFocusMode
+              ? isFullscreen
+                ? "grid-cols-1 flex-1 min-h-0"
+                : "grid-cols-1"
+              : "grid-cols-1 lg:grid-cols-2"
           }`}
         >
           {displayedCameras.map((cam) => {
@@ -316,22 +358,28 @@ export default function LiveCctvPage() {
             return (
               <div
                 key={cam.id}
-                className={`bg-[#141416] rounded-lg border border-white/[0.08] overflow-hidden flex flex-col min-h-0 ${
-                  isFocusMode ? "h-full" : ""
+                className={`rounded-lg border overflow-hidden flex flex-col ${shellCard} ${
+                  isFullscreen && isFocusMode ? "h-full min-h-0" : ""
                 }`}
               >
-                {/* Monitor Top Bar */}
-                <div className="h-9 px-3 bg-[#17171a] border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+                {/* Card Header */}
+                <div
+                  className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${hairline}`}
+                >
                   <div className="flex items-center gap-2 min-w-0 text-xs">
                     <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        cam.status === "online" ? "bg-[#4cc38a]" : "bg-[#76767d]"
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        cam.status === "online"
+                          ? "bg-emerald-500"
+                          : "bg-[#a3a3a3]"
                       }`}
                     />
-                    <span className="font-medium text-[#ededed] truncate">
+                    <span className="font-medium truncate">
                       {cam.name} · {cam.location}
                     </span>
-                    <span className="text-[11px] font-mono text-[#76767d] shrink-0">
+                    <span
+                      className={`text-[11px] font-mono shrink-0 ${mutedText}`}
+                    >
                       {isMobile
                         ? "Mobile Live"
                         : cam.status === "online"
@@ -341,17 +389,11 @@ export default function LiveCctvPage() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] font-mono text-[#a1a1a6] tabular-nums hidden sm:inline">
+                    <span
+                      className={`text-xs font-mono tabular-nums hidden sm:inline ${subText}`}
+                    >
                       {kpi.total} mekanik ·{" "}
-                      <span
-                        className={
-                          kpi.ratio >= 75
-                            ? "text-[#4cc38a]"
-                            : kpi.ratio >= 40
-                            ? "text-[#f18f38]"
-                            : "text-[#f87171]"
-                        }
-                      >
+                      <span className={`font-medium ${ratioTone(kpi.ratio)}`}>
                         {kpi.ratio}%
                       </span>
                     </span>
@@ -363,23 +405,27 @@ export default function LiveCctvPage() {
                       title={
                         isFocusMode
                           ? "Kembali ke Dual View"
-                          : `Fokus ke ${cam.name}`
+                          : `Perbesar ${cam.name}`
                       }
-                      className="h-6 w-6 flex items-center justify-center rounded border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-white/[0.06] cursor-pointer transition-colors"
+                      className={`h-7 w-7 flex items-center justify-center rounded border transition-colors cursor-pointer ${
+                        isFullscreen
+                          ? "border-white/[0.08] text-[#a1a1a6] hover:bg-white/[0.06]"
+                          : "border-black/[0.08] text-[#525252] hover:bg-[#f4f4f5]"
+                      }`}
                     >
                       {isFocusMode ? (
-                        <Minimize2 className="w-3 h-3" strokeWidth={1.5} />
+                        <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                       ) : (
-                        <Maximize2 className="w-3 h-3" strokeWidth={1.5} />
+                        <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                       )}
                     </button>
                   </div>
                 </div>
 
-                {/* Video Stage */}
+                {/* Video Frame */}
                 <div
-                  className={`bg-black ${
-                    isFocusMode ? "flex-1 min-h-0" : ""
+                  className={`${
+                    isFullscreen && isFocusMode ? "flex-1 min-h-0 p-2 bg-black" : "p-2.5"
                   }`}
                 >
                   {cam.status === "online" ? (
@@ -402,55 +448,55 @@ export default function LiveCctvPage() {
                       onDetectionsChange={(boxes) =>
                         handleCamDetections(cam.id, boxes)
                       }
-                      fillContainer={isFocusMode}
+                      fillContainer={isFullscreen && isFocusMode}
                       compact={!isFocusMode}
                     />
                   ) : (
-                    <div
-                      className={`${
-                        isFocusMode ? "h-full min-h-[240px]" : "aspect-video"
-                      } bg-[#111113] text-[#76767d] flex flex-col items-center justify-center text-xs gap-1.5`}
-                    >
+                    <div className="aspect-video rounded-md bg-[#111113] text-[#a1a1a6] flex flex-col items-center justify-center text-xs gap-1.5 border border-black/[0.08]">
                       <WifiOff className="w-5 h-5" strokeWidth={1.5} />
                       <span>Kamera offline / belum terhubung ke stream</span>
                     </div>
                   )}
                 </div>
 
-                {/* Per-Camera Live Telemetry Strip */}
-                <div className="px-3 py-2 bg-[#141416] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-                  <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-[#a1a1a6]">
+                {/* Per-Camera Live Breakdown */}
+                <div
+                  className={`px-3.5 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0 ${hairline} ${
+                    isFullscreen ? "bg-[#141416]" : "bg-[#fafafa]"
+                  }`}
+                >
+                  <div
+                    className={`flex flex-wrap items-center gap-3 font-mono tabular-nums ${subText}`}
+                  >
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                       Repairing{" "}
-                      <strong className="text-[#ededed] font-medium">
+                      <strong className="font-semibold">
                         {kpi.repairing}
                       </strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
                       Moving{" "}
-                      <strong className="text-[#ededed] font-medium">
+                      <strong className="font-semibold">
                         {kpi.movingTire}
                       </strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                       Sweeping{" "}
-                      <strong className="text-[#ededed] font-medium">
-                        {kpi.sweeping}
-                      </strong>
+                      <strong className="font-semibold">{kpi.sweeping}</strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#f87171]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                       Idle{" "}
-                      <strong className="text-[#ededed] font-medium">
+                      <strong className="font-semibold">
                         {kpi.notWorking}
                       </strong>
                     </span>
                   </div>
 
-                  <span className="font-mono text-[#76767d] tabular-nums">
+                  <span className={`font-mono tabular-nums ${mutedText}`}>
                     {camZones.length} zona
                   </span>
                 </div>
@@ -459,42 +505,48 @@ export default function LiveCctvPage() {
           })}
         </div>
 
-        {/* Bottom Operations Telemetry Strip (Dual Mode) */}
+        {/* Bottom Operations Summary (Dual Mode) */}
         {!isFocusMode && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-            {/* Combined Efficiency & Activity Breakdown */}
-            <div className="lg:col-span-4 rounded-lg bg-[#141416] border border-white/[0.08] p-3.5 flex flex-col justify-between gap-2.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Combined Summary */}
+            <div
+              className={`lg:col-span-4 rounded-lg border p-4 space-y-3 ${shellCard}`}
+            >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#ededed] inline-flex items-center gap-1.5">
+                <span className="text-xs font-medium inline-flex items-center gap-1.5">
                   <Activity
                     className="w-3.5 h-3.5 text-[#f18f38]"
                     strokeWidth={1.5}
                   />
                   Ringkasan Gabungan (2 Bay)
                 </span>
-                <span className="text-xs font-mono text-[#76767d] tabular-nums">
+                <span className={`text-xs font-mono tabular-nums ${mutedText}`}>
                   {combinedKpis.total} mekanik
                 </span>
               </div>
 
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-2">
-                  <span
-                    className={`text-2xl font-semibold font-mono tabular-nums ${combinedGaugeColor}`}
-                  >
-                    {combinedKpis.ratio}%
-                  </span>
-                  <span className="text-xs text-[#76767d]">
-                    rasio repairing aktif
-                  </span>
-                </div>
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={`text-2xl font-semibold font-mono tabular-nums ${ratioTone(
+                    combinedKpis.ratio
+                  )}`}
+                >
+                  {combinedKpis.ratio}%
+                </span>
+                <span className={`text-xs ${mutedText}`}>
+                  rasio repairing aktif
+                </span>
               </div>
 
-              <div className="h-2 rounded-full bg-[#202024] overflow-hidden flex">
+              <div
+                className={`h-2 rounded-full overflow-hidden flex ${
+                  isFullscreen ? "bg-[#202024]" : "bg-[#f4f4f5]"
+                }`}
+              >
                 {combinedKpis.total > 0 ? (
                   <>
                     <div
-                      className="h-full bg-[#38bdf8] transition-all duration-300"
+                      className="h-full bg-sky-500 transition-all duration-300"
                       style={{
                         width: `${
                           (combinedKpis.repairing / combinedKpis.total) * 100
@@ -502,7 +554,7 @@ export default function LiveCctvPage() {
                       }}
                     />
                     <div
-                      className="h-full bg-violet-400 transition-all duration-300"
+                      className="h-full bg-violet-500 transition-all duration-300"
                       style={{
                         width: `${
                           (combinedKpis.movingTire / combinedKpis.total) * 100
@@ -510,7 +562,7 @@ export default function LiveCctvPage() {
                       }}
                     />
                     <div
-                      className="h-full bg-amber-400 transition-all duration-300"
+                      className="h-full bg-amber-500 transition-all duration-300"
                       style={{
                         width: `${
                           (combinedKpis.sweeping / combinedKpis.total) * 100
@@ -518,7 +570,7 @@ export default function LiveCctvPage() {
                       }}
                     />
                     <div
-                      className="h-full bg-[#f87171] transition-all duration-300"
+                      className="h-full bg-rose-500 transition-all duration-300"
                       style={{
                         width: `${
                           (combinedKpis.notWorking / combinedKpis.total) * 100
@@ -529,48 +581,48 @@ export default function LiveCctvPage() {
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums text-[#a1a1a6]">
+              <div
+                className={`grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono tabular-nums ${subText}`}
+              >
                 <div className="flex justify-between">
                   <span>Repairing</span>
-                  <span className="text-[#ededed]">{combinedKpis.repairing}</span>
+                  <span className="font-medium">{combinedKpis.repairing}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Moving Tire</span>
-                  <span className="text-[#ededed]">
-                    {combinedKpis.movingTire}
-                  </span>
+                  <span className="font-medium">{combinedKpis.movingTire}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Sweeping</span>
-                  <span className="text-[#ededed]">{combinedKpis.sweeping}</span>
+                  <span className="font-medium">{combinedKpis.sweeping}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Not Working</span>
-                  <span className="text-[#ededed]">
-                    {combinedKpis.notWorking}
-                  </span>
+                  <span className="font-medium">{combinedKpis.notWorking}</span>
                 </div>
               </div>
             </div>
 
-            {/* Real-time Zone Occupancy Across Both Cameras */}
-            <div className="lg:col-span-4 rounded-lg bg-[#141416] border border-white/[0.08] p-3.5 flex flex-col min-h-0">
-              <div className="flex items-center justify-between mb-2 shrink-0">
-                <span className="text-xs font-medium text-[#ededed]">
-                  Okupansi Zona Aktif
-                </span>
-                <span className="text-[11px] font-mono text-[#76767d] tabular-nums">
+            {/* Active Zone Occupancy */}
+            <div
+              className={`lg:col-span-4 rounded-lg border p-4 space-y-2.5 ${shellCard}`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium">Okupansi Zona Aktif</span>
+                <span
+                  className={`text-[11px] font-mono tabular-nums ${mutedText}`}
+                >
                   {zoneOccupancyRows.length} zona
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.06] pr-1">
+              <div className={`divide-y ${divider}`}>
                 {zoneOccupancyRows.length === 0 ? (
-                  <div className="text-xs text-[#76767d] py-3">
+                  <div className={`text-xs py-2 ${mutedText}`}>
                     Belum ada zona terkonfigurasi.
                   </div>
                 ) : (
-                  zoneOccupancyRows.map(({ cameraName, zone, count }) => (
+                  zoneOccupancyRows.slice(0, 5).map(({ cameraName, zone, count }) => (
                     <div
                       key={zone.id}
                       className="py-1.5 flex items-center justify-between gap-2 text-xs"
@@ -580,14 +632,16 @@ export default function LiveCctvPage() {
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: zone.color }}
                         />
-                        <span className="text-[11px] font-mono text-[#76767d] shrink-0">
+                        <span
+                          className={`text-[11px] font-mono shrink-0 ${mutedText}`}
+                        >
                           {cameraName}
                         </span>
-                        <span className="text-[#ededed] truncate">
-                          {zone.name}
-                        </span>
+                        <span className="truncate">{zone.name}</span>
                       </div>
-                      <span className="font-mono text-[11px] text-[#a1a1a6] tabular-nums shrink-0">
+                      <span
+                        className={`font-mono text-[11px] tabular-nums shrink-0 ${subText}`}
+                      >
                         {count} org
                       </span>
                     </div>
@@ -596,38 +650,41 @@ export default function LiveCctvPage() {
               </div>
             </div>
 
-            {/* Recent Cross-Camera Detection Feed */}
-            <div className="lg:col-span-4 rounded-lg bg-[#141416] border border-white/[0.08] p-3.5 flex flex-col min-h-0">
-              <div className="flex items-center justify-between mb-2 shrink-0">
-                <span className="text-xs font-medium text-[#ededed]">
-                  Log Deteksi Terbaru
-                </span>
-                <span className="text-[11px] text-[#76767d]">Lintas kamera</span>
+            {/* Recent Cross-Camera Detection Events */}
+            <div
+              className={`lg:col-span-4 rounded-lg border p-4 space-y-2.5 ${shellCard}`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium">Log Deteksi Terbaru</span>
+                <span className={`text-[11px] ${mutedText}`}>Lintas kamera</span>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.06] pr-1">
+              <div className={`divide-y ${divider}`}>
                 {events.length === 0 ? (
-                  <div className="text-xs text-[#76767d] py-3">
+                  <div className={`text-xs py-2 ${mutedText}`}>
                     Menunggu event deteksi masuk...
                   </div>
                 ) : (
-                  events.slice(0, 6).map((evt) => (
+                  events.slice(0, 5).map((evt) => (
                     <div
                       key={evt.id}
                       className="py-1.5 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[11px] text-[#76767d] tabular-nums shrink-0">
+                        <span
+                          className={`font-mono text-[11px] tabular-nums shrink-0 ${mutedText}`}
+                        >
                           {evt.timestamp}
                         </span>
-                        <span className="text-[#a1a1a6] truncate">
+                        <span className={`truncate ${subText}`}>
                           {evt.cameraName ?? evt.cameraId ?? "CCTV"} ·{" "}
                           {evt.zoneLabel}
                         </span>
                       </div>
                       <span
                         className={`text-[11px] font-medium shrink-0 ${getLabelTextColor(
-                          evt.label
+                          evt.label,
+                          isFullscreen ? "dark" : "light"
                         )}`}
                       >
                         {evt.label}

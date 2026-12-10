@@ -64,7 +64,22 @@ export function summarizeDetections(boxes: DetectionBox[]): DetectionSummary {
   return { total, repairing, movingTire, sweeping, notWorking, ratio };
 }
 
-export function getLabelTextColor(label: string): string {
+export function getLabelTextColor(
+  label: string,
+  tone: "dark" | "light" = "dark"
+): string {
+  if (tone === "light") {
+    switch (label) {
+      case "Repairing":
+        return "text-sky-700";
+      case "Moving Tire":
+        return "text-violet-700";
+      case "Sweeping":
+        return "text-amber-700";
+      default:
+        return "text-rose-700";
+    }
+  }
   switch (label) {
     case "Repairing":
       return "text-[#38bdf8]";
