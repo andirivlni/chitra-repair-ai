@@ -117,7 +117,15 @@ export default function UserManagementPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        loadData();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   const filteredUsers = useMemo(() => {

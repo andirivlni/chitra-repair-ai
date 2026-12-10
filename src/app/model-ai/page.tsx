@@ -1,18 +1,25 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Cpu, Play, Upload, Webhook } from "lucide-react";
+import { CheckCircle2, Cpu, Play, Trash2, Upload, Webhook } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
 
 export default function ModelAiPage() {
+  const { canMenu } = useAuth();
+  const canEdit = canMenu("model_ai", "edit");
+  const canDelete = canMenu("model_ai", "delete");
+
   const {
     models,
     activeModel,
+    modelsSyncError,
     setActiveModelId,
     updateActiveThreshold,
     addModel,
-    addEvent,
+    deleteModel,
+    refreshEvents,
     zones,
   } = useWorkshop();
 
@@ -23,32 +30,58 @@ export default function ModelAiPage() {
   );
   const [fileName, setFileName] = useState("");
   const [thresholdInput, setThresholdInput] = useState(0.7);
-  const [webhookResult, setWebhookResult] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formStatus, setFormStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [webhookResult, setWebhookResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    addModel({
+    if (!name.trim() || !canEdit) return;
+    setSubmitting(true);
+    setFormStatus(null);
+    const res = await addModel({
       name: name.trim(),
       version: version.trim() || "1.0.0",
       source: "Afi Vision",
-      classes: ["Repairing", "Not Repairing"],
+      classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
       confidenceThreshold: thresholdInput,
       active: true,
       workflowName: workflowName.trim(),
       endpointUrl: "/api/events",
       fileName: fileName || undefined,
     });
-    setName("");
-    setFileName("");
+    setSubmitting(false);
+    if (res.ok) {
+      setName("");
+      setFileName("");
+      setFormStatus({
+        ok: true,
+        message: "Model berhasil didaftarkan & diaktifkan di database.",
+      });
+    } else {
+      setFormStatus({
+        ok: false,
+        message: res.error ?? "Gagal mendaftarkan model.",
+      });
+    }
   };
 
   const handleTestWebhook = async () => {
-    setWebhookResult("Mengirim payload test ke /api/events...");
+    setWebhookResult({
+      ok: true,
+      message: "Mengirim payload test ke /api/events...",
+    });
     try {
       const targetZone = zones[0];
       const res = await fetch("/api/events", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cameraId: "cctv-01",
@@ -61,25 +94,24 @@ export default function ModelAiPage() {
           trackId: "AFI-TEST-01",
         }),
       });
-      const data = await res.json();
-      if (data.ok && data.event) {
-        addEvent({
-          timestamp: data.event.timestamp,
-          zoneId: data.event.zoneId,
-          zoneLabel: data.event.zoneLabel,
-          zoneColor: targetZone?.color ?? "#eab308",
-          label: data.event.label,
-          confidence: data.event.confidence,
-          trackId: data.event.trackId,
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.event) {
+        await refreshEvents();
+        setWebhookResult({
+          ok: true,
+          message: `Sukses (200 OK): Event '${data.event.label}' tersimpan di PostgreSQL & masuk ke log Deteksi Terbaru.`,
         });
-        setWebhookResult(
-          `Sukses (200 OK): Event '${data.event.label}' masuk ke log Deteksi Terbaru.`
-        );
       } else {
-        setWebhookResult(`Gagal: ${data.error ?? "Unknown error"}`);
+        setWebhookResult({
+          ok: false,
+          message: `Gagal (${res.status}): ${data.error ?? "Unknown error"}`,
+        });
       }
     } catch {
-      setWebhookResult("Gagal menghubungi endpoint /api/events.");
+      setWebhookResult({
+        ok: false,
+        message: "Gagal menghubungi endpoint /api/events.",
+      });
     }
   };
 
@@ -91,12 +123,18 @@ export default function ModelAiPage() {
             Manajemen Model AI & Integrasi Afi Vision
           </h2>
           <p className="text-xs text-[#737373] mt-0.5">
-            Upload paket model/workflow Afi Vision, atur confidence threshold, dan uji webhook{" "}
+            Konfigurasi model tersimpan di database PostgreSQL, atur confidence threshold, dan uji webhook{" "}
             <code className="px-1.5 py-0.5 bg-[#f4f4f5] rounded text-[#525252] font-mono">
               POST /api/events
             </code>
           </p>
         </div>
+
+        {modelsSyncError && (
+          <div className="rounded-lg bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-medium text-rose-700">
+            {modelsSyncError}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Left: Model List & Threshold */}
@@ -105,7 +143,7 @@ export default function ModelAiPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
                   <Cpu className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
-                  <span>Daftar model terdaftar</span>
+                  <span>Daftar model terdaftar ({models.length})</span>
                 </div>
                 <span className="text-xs text-[#737373]">
                   Aktif: <span className="font-medium text-[#171717]">{activeModel.name}</span>
@@ -145,13 +183,27 @@ export default function ModelAiPage() {
                     </div>
 
                     {!model.active && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveModelId(model.id)}
-                        className="h-8 px-3 rounded-md text-xs font-medium bg-white border border-black/[0.08] text-[#171717] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer"
-                      >
-                        Aktifkan
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveModelId(model.id)}
+                            className="h-8 px-3 rounded-md text-xs font-medium bg-white border border-black/[0.08] text-[#171717] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer"
+                          >
+                            Aktifkan
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => deleteModel(model.id)}
+                            title="Hapus model"
+                            className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[#737373] hover:text-rose-600 hover:bg-rose-50 border border-black/[0.08] bg-white transition-colors duration-150 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}
@@ -172,14 +224,15 @@ export default function ModelAiPage() {
                   min="0.3"
                   max="0.95"
                   step="0.05"
+                  disabled={!canEdit}
                   value={activeModel.confidenceThreshold}
                   onChange={(e) =>
                     updateActiveThreshold(parseFloat(e.target.value))
                   }
-                  className="w-full accent-[#f18f38] cursor-pointer"
+                  className="w-full accent-[#f18f38] cursor-pointer disabled:opacity-50"
                 />
                 <p className="text-xs text-[#737373]">
-                  Deteksi di bawah threshold disembunyikan pada tampilan CCTV
+                  Deteksi di bawah threshold disembunyikan pada tampilan CCTV dan tersimpan ke database
                 </p>
               </div>
             </div>
@@ -203,6 +256,7 @@ export default function ModelAiPage() {
               <pre className="p-3 rounded-md bg-[#111113] text-[#ededed] text-[11px] font-mono overflow-x-auto border border-white/[0.08]">
 {`POST /api/events
 Content-Type: application/json
+X-Webhook-Secret: <AFI_VISION_WEBHOOK_SECRET>
 
 {
   "cameraId": "cctv-01",
@@ -213,8 +267,14 @@ Content-Type: application/json
 }`}
               </pre>
               {webhookResult && (
-                <div className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
-                  {webhookResult}
+                <div
+                  className={`text-xs font-medium rounded-md px-3 py-2 border ${
+                    webhookResult.ok
+                      ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                      : "text-rose-700 bg-rose-50 border-rose-200"
+                  }`}
+                >
+                  {webhookResult.message}
                 </div>
               )}
             </div>
@@ -224,8 +284,20 @@ Content-Type: application/json
           <div className="xl:col-span-5 bg-white rounded-lg border border-black/[0.08] p-4 space-y-4 h-fit">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <Upload className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
-              <span>Upload model / workflow baru</span>
+              <span>Daftarkan model / workflow baru</span>
             </div>
+
+            {formStatus && (
+              <div
+                className={`text-xs font-medium rounded-md px-3 py-2 border ${
+                  formStatus.ok
+                    ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                    : "text-rose-700 bg-rose-50 border-rose-200"
+                }`}
+              >
+                {formStatus.message}
+              </div>
+            )}
 
             <form onSubmit={handleUploadSubmit} className="space-y-3 text-xs">
               <div className="space-y-1">
@@ -286,7 +358,7 @@ Content-Type: application/json
 
               <div className="space-y-1">
                 <label className="font-medium text-[#525252] block">
-                  File model / config (.onnx, .pt, .json)
+                  Referensi file model / config (.onnx, .pt, .json)
                 </label>
                 <input
                   type="file"
@@ -300,9 +372,10 @@ Content-Type: application/json
 
               <button
                 type="submit"
-                className="w-full h-9 rounded-md bg-[#171717] text-white font-medium hover:bg-[#262626] transition-colors duration-150 cursor-pointer"
+                disabled={!canEdit || submitting}
+                className="w-full h-9 rounded-md bg-[#171717] text-white font-medium hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-50"
               >
-                Daftarkan & Aktifkan Model
+                {submitting ? "Menyimpan..." : "Daftarkan & Aktifkan Model"}
               </button>
             </form>
           </div>
@@ -311,4 +384,3 @@ Content-Type: application/json
     </DashboardShell>
   );
 }
-

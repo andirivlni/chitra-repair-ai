@@ -125,7 +125,15 @@ export default function RolePermissionPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        loadData();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   const selectedRole = useMemo(

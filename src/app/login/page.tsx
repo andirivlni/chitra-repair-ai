@@ -37,7 +37,7 @@ function LoginFormContent() {
     locked: boolean;
     lockedUntil?: string | null;
   } | null>(null);
-  const [countdownSec, setCountdownSec] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const nextPath = sanitizeNextPath(searchParams.get("next"));
 
@@ -49,22 +49,21 @@ function LoginFormContent() {
 
   useEffect(() => {
     if (!attemptsInfo?.locked || !attemptsInfo.lockedUntil) {
-      setCountdownSec(0);
       return;
     }
-    const updateTimer = () => {
-      const diff = Math.max(
-        0,
-        Math.ceil(
-          (new Date(attemptsInfo.lockedUntil!).getTime() - Date.now()) / 1000
-        )
-      );
-      setCountdownSec(diff);
-    };
-    updateTimer();
-    const id = setInterval(updateTimer, 1000);
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, [attemptsInfo]);
+
+  const countdownSec =
+    attemptsInfo?.locked && attemptsInfo.lockedUntil
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(attemptsInfo.lockedUntil).getTime() - nowMs) / 1000
+          )
+        )
+      : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,10 +155,10 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Left Brand Panel */}
       <div className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#111113] text-[#ededed] p-12 xl:p-16 flex-col justify-between border-r border-white/[0.08]">
-        <div className="inline-flex self-start bg-[#17181d] px-3.5 py-2 rounded-lg border border-white/[0.08]">
+        <div className="inline-flex self-start bg-[#16191e] px-3.5 py-2 rounded-lg border border-white/[0.08]">
           <img
             src="/rayip-logo.png"
             alt="RAYIP"
@@ -167,12 +166,12 @@ function LoginFormContent() {
           />
         </div>
 
-        <div className="space-y-3 max-w-sm">
-          <h1 className="text-[28px] font-medium tracking-[-0.015em] leading-[1.2] text-[#ededed]">
-            Pemantauan workshop repair berbasis komputer visi
+        <div className="space-y-3.5 max-w-md">
+          <h1 className="text-[28px] font-medium tracking-[-0.015em] leading-[1.22] text-[#ededed]">
+            Pemantauan Aktivitas Workshop Secara Real-Time
           </h1>
           <p className="text-sm text-[#a1a1a6] leading-relaxed">
-            Pantau aktivitas mekanik, okupansi area kerja, dan laporan shift dari kamera workshop secara terpusat.
+            Pantau kinerja mekanik, penggunaan bay perbaikan, dan ringkasan laporan tiap shift langsung dari kamera CCTV dalam satu konsol.
           </p>
         </div>
 
@@ -186,7 +185,7 @@ function LoginFormContent() {
         <div className="w-full max-w-[400px] space-y-6">
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden flex-col items-center text-center gap-3">
-            <div className="bg-[#17181d] px-3.5 py-2 rounded-lg border border-black/10">
+            <div className="bg-[#16191e] px-3.5 py-2 rounded-lg border border-black/10">
               <img
                 src="/rayip-logo.png"
                 alt="RAYIP"
@@ -196,7 +195,7 @@ function LoginFormContent() {
             <div>
               <h1 className="text-base font-medium text-[#171717]">RAYIP</h1>
               <p className="text-xs text-[#737373]">
-                Pemantauan aktivitas workshop repair
+                Pemantauan aktivitas workshop secara real-time
               </p>
             </div>
           </div>
@@ -388,7 +387,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-zinc-100 text-slate-500 flex items-center justify-center text-xs font-mono">
+        <div className="min-h-screen bg-[#fafafa] text-[#737373] flex items-center justify-center text-xs">
           Memuat halaman login...
         </div>
       }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorizeIngestOrSession } from "@/lib/api-ingest-auth";
 import { prisma } from "@/lib/prisma";
 
 interface IncomingBox {
@@ -12,10 +13,22 @@ interface IncomingBox {
   h: number;
 }
 
+const TELEMETRY_SECRET_ENVS = [
+  "MOBILE_TELEMETRY_SECRET",
+  "AFI_VISION_WEBHOOK_SECRET",
+] as const;
+
+const TELEMETRY_SECRET_HEADERS = [
+  "x-telemetry-key",
+  "x-webhook-secret",
+  "x-api-key",
+] as const;
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, X-API-Key, X-Webhook-Secret, X-Telemetry-Key",
 };
 
 export async function OPTIONS() {
@@ -23,9 +36,22 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
+  const guard = await authorizeIngestOrSession(request, {
+    secretEnvVars: TELEMETRY_SECRET_ENVS,
+    headerNames: TELEMETRY_SECRET_HEADERS,
+    sessionPermissions: [
+      { menu: "overview", action: "view" },
+      { menu: "live_cctv", action: "view" },
+      { menu: "cv_config", action: "view" },
+    ],
+    corsHeaders: CORS_HEADERS,
+  });
+  if (!guard.ok) return guard.response;
+
   try {
     const { searchParams } = new URL(request.url);
-    const cameraId = searchParams.get("cameraId") ?? "cctv-01";
+    const cameraId =
+      searchParams.get("cameraId")?.trim().slice(0, 64) || "cctv-01";
 
     const row = await prisma.mobileTelemetry.findUnique({
       where: { cameraCode: cameraId },
@@ -93,11 +119,41 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await authorizeIngestOrSession(request, {
+    secretEnvVars: TELEMETRY_SECRET_ENVS,
+    headerNames: TELEMETRY_SECRET_HEADERS,
+    sessionPermissions: [
+      { menu: "overview", action: "edit" },
+      { menu: "live_cctv", action: "edit" },
+      { menu: "cv_config", action: "edit" },
+    ],
+    corsHeaders: CORS_HEADERS,
+  });
+  if (!guard.ok) return guard.response;
+
+  let rawBody: unknown;
   try {
-    const body = await request.json();
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Payload JSON tidak valid." },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  if (typeof rawBody !== "object" || rawBody === null || Array.isArray(rawBody)) {
+    return NextResponse.json(
+      { ok: false, error: "Payload harus berupa objek JSON." },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  const body = rawBody as Record<string, unknown>;
+
+  try {
     const cameraId =
       typeof body.cameraId === "string" && body.cameraId.trim()
-        ? body.cameraId.trim()
+        ? body.cameraId.trim().slice(0, 64)
         : "cctv-01";
     const deviceName =
       typeof body.deviceName === "string" && body.deviceName.trim()
@@ -114,29 +170,34 @@ export async function POST(request: NextRequest) {
       .map((item, idx) => ({
         id:
           typeof item.id === "string"
-            ? item.id
+            ? item.id.slice(0, 64)
             : `mob-${Date.now()}-${idx}`,
         trackId:
-          typeof item.trackId === "string" ? item.trackId : `M-0${idx + 1}`,
-        label: typeof item.label === "string" ? item.label : "Not Working",
+          typeof item.trackId === "string"
+            ? item.trackId.slice(0, 64)
+            : `M-0${idx + 1}`,
+        label:
+          typeof item.label === "string" && item.label.trim()
+            ? item.label.trim().slice(0, 64)
+            : "Not Working",
         confidence:
-          typeof item.confidence === "number"
+          typeof item.confidence === "number" && Number.isFinite(item.confidence)
             ? Math.max(0, Math.min(1, Number(item.confidence.toFixed(2))))
             : 0.5,
         x:
-          typeof item.x === "number"
+          typeof item.x === "number" && Number.isFinite(item.x)
             ? Math.max(0, Math.min(100, Number(item.x.toFixed(1))))
             : 0,
         y:
-          typeof item.y === "number"
+          typeof item.y === "number" && Number.isFinite(item.y)
             ? Math.max(0, Math.min(100, Number(item.y.toFixed(1))))
             : 0,
         w:
-          typeof item.w === "number"
+          typeof item.w === "number" && Number.isFinite(item.w)
             ? Math.max(0.5, Math.min(100, Number(item.w.toFixed(1))))
             : 5,
         h:
-          typeof item.h === "number"
+          typeof item.h === "number" && Number.isFinite(item.h)
             ? Math.max(0.5, Math.min(100, Number(item.h.toFixed(1))))
             : 5,
       }));

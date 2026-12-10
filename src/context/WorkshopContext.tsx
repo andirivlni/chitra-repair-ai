@@ -37,15 +37,24 @@ interface WorkshopContextValue {
   zonesSyncStatus: "idle" | "saving" | "saved" | "error";
   cameras: CameraFeed[];
   setCameras: React.Dispatch<React.SetStateAction<CameraFeed[]>>;
+  updateCamera: (
+    cameraId: string,
+    partial: Partial<Omit<CameraFeed, "id">>
+  ) => Promise<boolean>;
   detectionsByCamera: Record<string, DetectionBox[]>;
   durationByShift: Record<ShiftOption, ZoneDurationSummary[]>;
   events: DetectionEvent[];
   addEvent: (event: Omit<DetectionEvent, "id">) => void;
+  refreshEvents: () => Promise<void>;
   models: AIModelConfig[];
   activeModel: AIModelConfig;
-  setActiveModelId: (id: string) => void;
+  modelsSyncError: string | null;
+  setActiveModelId: (id: string) => Promise<boolean>;
   updateActiveThreshold: (threshold: number) => void;
-  addModel: (model: Omit<AIModelConfig, "id" | "uploadedAt">) => void;
+  addModel: (
+    model: Omit<AIModelConfig, "id" | "uploadedAt">
+  ) => Promise<{ ok: boolean; error?: string }>;
+  deleteModel: (id: string) => Promise<{ ok: boolean; error?: string }>;
   settings: WorkshopSettings;
   updateSettings: (partial: Partial<WorkshopSettings>) => void;
   selectedShift: ShiftOption;
@@ -94,46 +103,90 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
   );
   const [events, setEvents] = useState<DetectionEvent[]>(DEFAULT_EVENTS);
   const [models, setModels] = useState<AIModelConfig[]>(DEFAULT_MODELS);
+  const [modelsSyncError, setModelsSyncError] = useState<string | null>(null);
   const [settings, setSettings] = useState<WorkshopSettings>(DEFAULT_SETTINGS);
 
   const [selectedShift, setSelectedShift] = useState<ShiftOption>("Shift 1");
-  const [selectedDate, setSelectedDate] = useState<string>("2026-11-12");
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [selectedCameraId, setSelectedCameraId] = useState<string>("cctv-01");
   const [isLive, setIsLive] = useState<boolean>(true);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate persisted config from localStorage on client mount
+  const thresholdSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const detectionsRef = useRef(detectionsByCamera);
+  const zonesRef = useRef(zones);
+
   useEffect(() => {
-    const rawStoredZones = readStored<Zone[]>(STORAGE_KEYS.zones, DEFAULT_ZONES);
-    const storedZones = rawStoredZones.filter((z) => z.cameraId !== "cctv-03");
-    const hasCctv2Zones = storedZones.some((z) => z.cameraId === "cctv-02");
-    if (!hasCctv2Zones) {
-      const merged = [
-        ...storedZones,
-        ...DEFAULT_ZONES.filter((z) => z.cameraId === "cctv-02"),
-      ];
-      setZones(merged);
-    } else {
-      setZones(storedZones);
-    }
-    const storedModels = readStored<AIModelConfig[]>(STORAGE_KEYS.models, DEFAULT_MODELS);
-    const fixedModels = storedModels.map((m) =>
-      m.id === "model-mod2" && m.confidenceThreshold > 0.45
-        ? { ...m, confidenceThreshold: 0.35 }
-        : m
-    );
-    setModels(fixedModels);
-    setSettings(readStored(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
-    setHydrated(true);
+    detectionsRef.current = detectionsByCamera;
+  }, [detectionsByCamera]);
+
+  useEffect(() => {
+    zonesRef.current = zones;
+  }, [zones]);
+
+  // Hydrate cached settings/fallback state asynchronously after mount to avoid hydration mismatch
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      const rawStoredZones = readStored<Zone[]>(STORAGE_KEYS.zones, DEFAULT_ZONES);
+      const storedZones = rawStoredZones.filter((z) => z.cameraId !== "cctv-03");
+      const hasCctv2Zones = storedZones.some((z) => z.cameraId === "cctv-02");
+      if (!hasCctv2Zones) {
+        setZones([
+          ...storedZones,
+          ...DEFAULT_ZONES.filter((z) => z.cameraId === "cctv-02"),
+        ]);
+      } else {
+        setZones(storedZones);
+      }
+
+      const storedModels = readStored<AIModelConfig[]>(
+        STORAGE_KEYS.models,
+        DEFAULT_MODELS
+      );
+      setModels(
+        storedModels.map((m) =>
+          m.id === "model-mod2" && m.confidenceThreshold > 0.45
+            ? { ...m, confidenceThreshold: 0.35 }
+            : m
+        )
+      );
+      setSettings(readStored(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
+      setHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Load authoritative zones from Neon PostgreSQL once authenticated
+  const refreshEvents = useCallback(async () => {
+    try {
+      const res = await fetch("/api/events?limit=30", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.events)) {
+        setEvents(data.events);
+      }
+    } catch {
+      // Keep current events on transient network error
+    }
+  }, []);
+
+  // Load authoritative zones, models, cameras, and recent events from Neon PostgreSQL once authenticated
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
     const revAtStart = zonesRevisionRef.current;
 
-    fetch("/api/zones", { cache: "no-store" })
+    fetch("/api/zones", { cache: "no-store", credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (
@@ -144,10 +197,49 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         ) {
           return;
         }
-        // Only apply DB load if user hasn't edited zones locally mid-flight
         if (zonesRevisionRef.current === revAtStart) {
           setZones(data.zones);
         }
+      })
+      .catch(() => {});
+
+    fetch("/api/models", { cache: "no-store", credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          cancelled ||
+          !data?.ok ||
+          !Array.isArray(data.models) ||
+          data.models.length === 0
+        ) {
+          return;
+        }
+        setModels(data.models);
+      })
+      .catch(() => {});
+
+    fetch("/api/cameras", { cache: "no-store", credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          cancelled ||
+          !data?.ok ||
+          !Array.isArray(data.cameras) ||
+          data.cameras.length === 0
+        ) {
+          return;
+        }
+        setCameras(data.cameras);
+      })
+      .catch(() => {});
+
+    fetch("/api/events?limit=30", { cache: "no-store", credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !Array.isArray(data.events)) {
+          return;
+        }
+        setEvents(data.events);
       })
       .catch(() => {});
 
@@ -155,6 +247,17 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [isAuthenticated]);
+
+  // Poll real DB detection events when Afi Vision Live API mode is active
+  useEffect(() => {
+    if (!isAuthenticated || !isLive || settings.dataMode !== "afi_vision") {
+      return;
+    }
+    const timer = setInterval(() => {
+      refreshEvents();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, isLive, settings.dataMode, refreshEvents]);
 
   const setZonesTracked: React.Dispatch<React.SetStateAction<Zone[]>> =
     useCallback((updater) => {
@@ -169,6 +272,7 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/zones", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ zones: nextZones }),
       });
@@ -177,10 +281,7 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         setZonesSyncStatus("error");
         return false;
       }
-      if (
-        Array.isArray(data.zones) &&
-        zonesRevisionRef.current === rev
-      ) {
+      if (Array.isArray(data.zones) && zonesRevisionRef.current === rev) {
         setZones(data.zones);
       }
       setZonesSyncStatus("saved");
@@ -190,6 +291,31 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
   }, []);
+
+  const updateCamera = useCallback(
+    async (
+      cameraId: string,
+      partial: Partial<Omit<CameraFeed, "id">>
+    ): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/cameras", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: cameraId, ...partial }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok || !Array.isArray(data.cameras)) {
+          return false;
+        }
+        setCameras(data.cameras);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!hydrated) return;
@@ -211,39 +337,121 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     [models]
   );
 
-  const setActiveModelId = useCallback((id: string) => {
-    setModels((prev) =>
-      prev.map((m) => ({
-        ...m,
-        active: m.id === id,
-      }))
-    );
+  const setActiveModelId = useCallback(async (id: string): Promise<boolean> => {
+    setModelsSyncError(null);
+    setModels((prev) => prev.map((m) => ({ ...m, active: m.id === id })));
+    try {
+      const res = await fetch("/api/models", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, active: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setModelsSyncError(data?.error ?? "Gagal mengaktifkan model di database.");
+        return false;
+      }
+      if (Array.isArray(data.models)) {
+        setModels(data.models);
+      }
+      return true;
+    } catch {
+      setModelsSyncError("Gagal menghubungi server saat mengaktifkan model.");
+      return false;
+    }
   }, []);
 
-  const updateActiveThreshold = useCallback((threshold: number) => {
-    setModels((prev) =>
-      prev.map((m) =>
-        m.active ? { ...m, confidenceThreshold: threshold } : m
-      )
-    );
-  }, []);
+  const updateActiveThreshold = useCallback(
+    (threshold: number) => {
+      setModelsSyncError(null);
+      const targetId = activeModel?.id;
+      setModels((prev) =>
+        prev.map((m) =>
+          m.active ? { ...m, confidenceThreshold: threshold } : m
+        )
+      );
+      if (!targetId) return;
+
+      if (thresholdSaveTimerRef.current) {
+        clearTimeout(thresholdSaveTimerRef.current);
+      }
+      thresholdSaveTimerRef.current = setTimeout(() => {
+        fetch("/api/models", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: targetId,
+            confidenceThreshold: threshold,
+          }),
+        })
+          .then((res) => res.json().catch(() => null))
+          .then((data) => {
+            if (data?.ok && Array.isArray(data.models)) {
+              setModels(data.models);
+            }
+          })
+          .catch(() => {});
+      }, 300);
+    },
+    [activeModel?.id]
+  );
 
   const addModel = useCallback(
-    (newModel: Omit<AIModelConfig, "id" | "uploadedAt">) => {
-      const now = new Date();
-      const formatted = `${now.toISOString().slice(0, 10)} ${now
-        .toTimeString()
-        .slice(0, 5)}`;
-      const entry: AIModelConfig = {
-        ...newModel,
-        id: `model-${Date.now()}`,
-        uploadedAt: formatted,
-      };
-      setModels((prev) =>
-        newModel.active
-          ? [entry, ...prev.map((m) => ({ ...m, active: false }))]
-          : [entry, ...prev]
-      );
+    async (
+      newModel: Omit<AIModelConfig, "id" | "uploadedAt">
+    ): Promise<{ ok: boolean; error?: string }> => {
+      setModelsSyncError(null);
+      try {
+        const res = await fetch("/api/models", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newModel),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) {
+          const msg = data?.error ?? "Gagal mendaftarkan model ke database.";
+          setModelsSyncError(msg);
+          return { ok: false, error: msg };
+        }
+        if (Array.isArray(data.models)) {
+          setModels(data.models);
+        }
+        return { ok: true };
+      } catch {
+        const msg = "Gagal menghubungi server saat mendaftarkan model.";
+        setModelsSyncError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    []
+  );
+
+  const deleteModel = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      setModelsSyncError(null);
+      try {
+        const res = await fetch(`/api/models?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          credentials: "include",
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) {
+          const msg = data?.error ?? "Gagal menghapus model.";
+          setModelsSyncError(msg);
+          return { ok: false, error: msg };
+        }
+        if (Array.isArray(data.models)) {
+          setModels(data.models);
+        }
+        return { ok: true };
+      } catch {
+        const msg = "Gagal menghubungi server saat menghapus model.";
+        setModelsSyncError(msg);
+        return { ok: false, error: msg };
+      }
     },
     []
   );
@@ -254,7 +462,10 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
 
   const addEvent = useCallback((event: Omit<DetectionEvent, "id">) => {
     setEvents((prev) => [
-      { ...event, id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` },
+      {
+        ...event,
+        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      },
       ...prev.slice(0, 29),
     ]);
   }, []);
@@ -287,10 +498,12 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
 
       // Occasionally append a simulated detection log
       if (Math.random() > 0.55) {
-        const camBoxes = detectionsByCamera["cctv-01"] ?? [];
+        const camBoxes = detectionsRef.current["cctv-01"] ?? [];
         if (camBoxes.length > 0) {
           const picked = camBoxes[Math.floor(Math.random() * camBoxes.length)];
-          const matchedZone = zones.find((z) => z.id === picked.zoneId);
+          const matchedZone = zonesRef.current.find(
+            (z) => z.id === picked.zoneId
+          );
           if (matchedZone) {
             const nowStr = new Date().toTimeString().slice(0, 8);
             addEvent({
@@ -308,7 +521,7 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     }, 4000);
 
     return () => clearInterval(timer);
-  }, [isLive, settings.dataMode, zones, detectionsByCamera, addEvent]);
+  }, [isLive, settings.dataMode, addEvent]);
 
   const resetDemoData = useCallback(() => {
     setZones(DEFAULT_ZONES);
@@ -333,15 +546,19 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         zonesSyncStatus,
         cameras,
         setCameras,
+        updateCamera,
         detectionsByCamera,
         durationByShift,
         events,
         addEvent,
+        refreshEvents,
         models,
         activeModel,
+        modelsSyncError,
         setActiveModelId,
         updateActiveThreshold,
         addModel,
+        deleteModel,
         settings,
         updateSettings,
         selectedShift,
@@ -367,4 +584,3 @@ export function useWorkshop() {
   }
   return ctx;
 }
-

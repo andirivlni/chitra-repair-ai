@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Camera,
   RotateCcw,
   Settings,
   Shield,
@@ -28,7 +29,9 @@ interface ManagedUser {
 
 export default function PengaturanPage() {
   const { can } = useAuth();
-  const { settings, updateSettings, resetDemoData } = useWorkshop();
+  const { settings, updateSettings, cameras, updateCamera, resetDemoData } =
+    useWorkshop();
+  const canManageCameras = can("settings:manage") || can("cv:configure");
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roleOptions, setRoleOptions] = useState<
@@ -76,7 +79,15 @@ export default function PengaturanPage() {
   }, [can]);
 
   useEffect(() => {
-    loadUsers();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        loadUsers();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadUsers]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -229,6 +240,59 @@ export default function PengaturanPage() {
                 </div>
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Camera Configuration (PostgreSQL) */}
+        <div className="bg-white rounded-lg border border-black/[0.08] p-5 space-y-3.5 text-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+              <Camera className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+              <span>Kamera & Sumber Stream (Database)</span>
+            </div>
+            <span className="text-[11px] font-mono text-[#737373] tabular-nums">
+              {cameras.length} kamera
+            </span>
+          </div>
+
+          <div className="divide-y divide-black/[0.06] border border-black/[0.08] rounded-md overflow-hidden">
+            {cameras.map((cam) => (
+              <div
+                key={cam.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 bg-white"
+              >
+                <div className="min-w-0">
+                  <div className="font-medium text-[#171717] flex items-center gap-2">
+                    <span>{cam.name}</span>
+                    <span className="font-mono text-[11px] text-[#737373]">
+                      ({cam.id})
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#737373]">
+                    {cam.location} · {cam.streamType}
+                    {cam.streamUrl ? ` · ${cam.streamUrl}` : ""}
+                  </div>
+                </div>
+
+                {canManageCameras && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={cam.status}
+                      onChange={(e) =>
+                        updateCamera(cam.id, {
+                          status: e.target.value as "online" | "offline",
+                        })
+                      }
+                      aria-label={`Status ${cam.name}`}
+                      className="h-8 px-2.5 rounded-md border border-black/[0.08] bg-[#fafafa] font-medium text-[#525252] cursor-pointer"
+                    >
+                      <option value="online">Online</option>
+                      <option value="offline">Offline</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 

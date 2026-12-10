@@ -25,7 +25,7 @@ export async function onRequest(context) {
 
     if (request.method !== "GET" && request.method !== "HEAD") {
         init.body = request.body;
-        // @ts-ignore
+        // @ts-expect-error Cloudflare Workers/Pages fetch supports duplex: "half" for streaming bodies
         init.duplex = "half";
     }
 

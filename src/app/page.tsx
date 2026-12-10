@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowRightLeft,
   Camera,
   Eye,
@@ -11,11 +10,8 @@ import {
   LogOut,
   Maximize2,
   Minimize2,
-  Radio,
   Scan,
-  ShieldCheck,
   SlidersHorizontal,
-  Users,
   X,
 } from "lucide-react";
 import { CctvCanvas } from "@/components/CctvCanvas";
@@ -82,13 +78,14 @@ function getLabelBadgeClasses(label: string): { badge: string; dot: string } {
 }
 
 export default function OverviewPage() {
-  const { user, role, can, logout } = useAuth();
+  const { user, role, can, isAuthenticated, logout } = useAuth();
   const {
     zones,
     cameras,
     detectionsByCamera,
     events,
     activeModel,
+    settings,
     selectedShift,
     selectedCameraId,
     setSelectedCameraId,
@@ -99,9 +96,16 @@ export default function OverviewPage() {
   const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
   const [clockText, setClockText] = useState("");
-  const [liveFrameDetections, setLiveFrameDetections] = useState<DetectionBox[] | null>(
-    null
-  );
+  const [liveFrameDetections, setLiveFrameDetections] = useState<{
+    cameraId: string;
+    boxes: DetectionBox[];
+  } | null>(null);
+  const [mobileTelemetry, setMobileTelemetry] = useState<{
+    active: boolean;
+    cameraId: string;
+    deviceName: string | null;
+    boxes: DetectionBox[];
+  } | null>(null);
   const [liveFeedEvents, setLiveFeedEvents] = useState<
     Array<{ id: string; timestamp: string; zoneLabel: string; label: string }>
   >([]);
@@ -121,9 +125,37 @@ export default function OverviewPage() {
     [zones, currentCamera.id]
   );
 
+  // Poll Mobile Telemetry for the active camera
   useEffect(() => {
-    setLiveFrameDetections(null);
-  }, [currentCamera.id]);
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const camId = currentCamera.id;
+
+    const fetchTelemetry = () => {
+      fetch(`/api/mobile-telemetry?cameraId=${encodeURIComponent(camId)}`, {
+        cache: "no-store",
+        credentials: "include",
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (cancelled || !data?.ok) return;
+          setMobileTelemetry({
+            active: Boolean(data.active),
+            cameraId: camId,
+            deviceName: data.deviceName ?? null,
+            boxes: Array.isArray(data.boxes) ? data.boxes : [],
+          });
+        })
+        .catch(() => {});
+    };
+
+    fetchTelemetry();
+    const id = setInterval(fetchTelemetry, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [isAuthenticated, currentCamera.id]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -155,9 +187,16 @@ export default function OverviewPage() {
     }
   };
 
+  const isMobileFeedActive = Boolean(
+    mobileTelemetry?.active && mobileTelemetry.cameraId === currentCamera.id
+  );
+  const activeModelLabel = activeModel.fileName ?? activeModel.name;
+
   const handleLiveDetections = useCallback(
     (boxes: DetectionBox[]) => {
-      setLiveFrameDetections(boxes);
+      setLiveFrameDetections({ cameraId: currentCamera.id, boxes });
+
+      if (settings.dataMode === "afi_vision") return;
 
       const visible = boxes.filter(
         (d) => d.confidence >= activeModel.confidenceThreshold
@@ -200,14 +239,22 @@ export default function OverviewPage() {
       currentCamera.id,
       currentCamera.name,
       currentCameraZones,
+      settings.dataMode,
     ]
   );
 
   const cameraDetections = useMemo(() => {
-    const raw =
-      liveFrameDetections ?? (detectionsByCamera[currentCamera.id] ?? []);
+    const frameBoxes =
+      liveFrameDetections?.cameraId === currentCamera.id
+        ? liveFrameDetections.boxes
+        : null;
+    const raw = isMobileFeedActive
+      ? mobileTelemetry?.boxes ?? []
+      : frameBoxes ?? (detectionsByCamera[currentCamera.id] ?? []);
     return raw.filter((d) => d.confidence >= activeModel.confidenceThreshold);
   }, [
+    isMobileFeedActive,
+    mobileTelemetry,
     liveFrameDetections,
     detectionsByCamera,
     currentCamera.id,
@@ -232,7 +279,12 @@ export default function OverviewPage() {
     return { total, repairing, movingTire, sweeping, notWorking, ratio };
   }, [cameraDetections]);
 
-  const displayedEvents = liveFeedEvents.length > 0 ? liveFeedEvents : events;
+  const displayedEvents =
+    settings.dataMode === "afi_vision"
+      ? events
+      : liveFeedEvents.length > 0
+      ? liveFeedEvents
+      : events;
 
   const latestEvent = displayedEvents[0] ?? {
     timestamp: "15:42:10",
@@ -270,7 +322,11 @@ export default function OverviewPage() {
               </span>
               <span className="inline-flex items-center gap-1 text-[#4cc38a]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
-                10 fps
+                {isMobileFeedActive
+                  ? "Mobile Live"
+                  : settings.dataMode === "afi_vision"
+                  ? "Afi Vision API"
+                  : "10 fps"}
               </span>
             </div>
           </div>
@@ -444,6 +500,13 @@ export default function OverviewPage() {
               showDetections={showDetections}
               compact
               fillContainer
+              useExternalDetections={isMobileFeedActive}
+              externalBadge={
+                isMobileFeedActive
+                  ? mobileTelemetry?.deviceName ?? "Mobile YOLO"
+                  : undefined
+              }
+              modelLabel={activeModelLabel}
               onDetectionsChange={handleLiveDetections}
             />
 
@@ -791,7 +854,7 @@ export default function OverviewPage() {
           <span className="text-[#a1a1a6]">· {latestEvent.label}</span>
         </div>
         <div className="text-[11px] text-[#76767d] hidden sm:flex items-center gap-2">
-          <span>mod2.pt</span>
+          <span>{activeModelLabel}</span>
           <span>·</span>
           <span>RAYIP</span>
         </div>

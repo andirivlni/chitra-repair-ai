@@ -1,17 +1,78 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Camera, Layers, Scan, Wifi, WifiOff } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { CctvCanvas } from "@/components/CctvCanvas";
+import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
+import { DetectionBox } from "@/types/workshop";
+
+interface TelemetryEntry {
+  active: boolean;
+  deviceName: string | null;
+  boxes: DetectionBox[];
+}
 
 export default function LiveCctvPage() {
+  const { isAuthenticated } = useAuth();
   const { cameras, zones, detectionsByCamera, activeModel } = useWorkshop();
   const [showZones, setShowZones] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
+  const [telemetryByCam, setTelemetryByCam] = useState<
+    Record<string, TelemetryEntry>
+  >({});
 
   const activeCameras = cameras.filter((c) => c.id !== "cctv-03");
+  const activeCameraIdsKey = activeCameras.map((c) => c.id).join(",");
+  const onlineCount = activeCameras.filter((c) => c.status === "online").length;
+  const activeModelLabel = activeModel.fileName ?? activeModel.name;
+
+  useEffect(() => {
+    if (!isAuthenticated || !activeCameraIdsKey) return;
+    let cancelled = false;
+    const camIds = activeCameraIdsKey.split(",").filter(Boolean);
+
+    const pollAll = () => {
+      Promise.all(
+        camIds.map(async (id) => {
+          try {
+            const res = await fetch(
+              `/api/mobile-telemetry?cameraId=${encodeURIComponent(id)}`,
+              { cache: "no-store", credentials: "include" }
+            );
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (!data?.ok) return null;
+            return {
+              id,
+              entry: {
+                active: Boolean(data.active),
+                deviceName: data.deviceName ?? null,
+                boxes: Array.isArray(data.boxes) ? data.boxes : [],
+              } as TelemetryEntry,
+            };
+          } catch {
+            return null;
+          }
+        })
+      ).then((results) => {
+        if (cancelled) return;
+        const next: Record<string, TelemetryEntry> = {};
+        for (const r of results) {
+          if (r) next[r.id] = r.entry;
+        }
+        setTelemetryByCam(next);
+      });
+    };
+
+    pollAll();
+    const timer = setInterval(pollAll, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isAuthenticated, activeCameraIdsKey]);
 
   return (
     <DashboardShell>
@@ -24,11 +85,11 @@ export default function LiveCctvPage() {
               </h2>
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#f4f4f5] text-[#525252] border border-black/[0.08] text-xs font-medium tabular-nums">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                2 kamera aktif
+                {onlineCount} kamera aktif
               </span>
             </div>
             <p className="text-xs text-[#737373] mt-0.5">
-              Pantau CCTV 01 (Repair WS 1) dan CCTV 02 (Repair WS 2) secara bersamaan dengan model mod2.pt
+              Pantau {activeCameras.map((c) => c.name).join(" dan ")} secara bersamaan dengan model {activeModelLabel}
             </p>
           </div>
 
@@ -63,7 +124,11 @@ export default function LiveCctvPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {activeCameras.map((cam) => {
             const camZones = zones.filter((z) => z.cameraId === cam.id);
-            const camDetections = detectionsByCamera[cam.id] ?? [];
+            const telemetry = telemetryByCam[cam.id];
+            const isMobile = Boolean(telemetry?.active);
+            const camDetections = isMobile
+              ? telemetry.boxes
+              : detectionsByCamera[cam.id] ?? [];
             return (
               <div
                 key={cam.id}
@@ -88,7 +153,11 @@ export default function LiveCctvPage() {
                     ) : (
                       <WifiOff className="w-3 h-3" strokeWidth={1.5} />
                     )}
-                    {cam.status === "online" ? "Online" : "Offline"}
+                    {isMobile
+                      ? "Mobile Live"
+                      : cam.status === "online"
+                      ? "Online"
+                      : "Offline"}
                   </span>
                 </div>
 
@@ -102,6 +171,13 @@ export default function LiveCctvPage() {
                     confidenceThreshold={activeModel.confidenceThreshold}
                     showZones={showZones}
                     showDetections={showDetections}
+                    useExternalDetections={isMobile}
+                    externalBadge={
+                      isMobile
+                        ? telemetry?.deviceName ?? "Mobile YOLO"
+                        : undefined
+                    }
+                    modelLabel={activeModelLabel}
                     compact
                   />
                 ) : (
@@ -118,4 +194,3 @@ export default function LiveCctvPage() {
     </DashboardShell>
   );
 }
-

@@ -1,29 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
-import { DEFAULT_CAMERAS, DEFAULT_ZONES } from "@/lib/mock-data";
+import { DEFAULT_ZONES } from "@/lib/mock-data";
 import { hasMenuPermission } from "@/lib/rbac-shared";
-
-async function ensureCamerasInDb() {
-  const cams = await prisma.camera.findMany();
-  const byCode = new Map(cams.map((c) => [c.code, c]));
-  for (const def of DEFAULT_CAMERAS) {
-    if (!byCode.has(def.id)) {
-      const created = await prisma.camera.create({
-        data: {
-          code: def.id,
-          name: def.name,
-          location: def.location,
-          status: def.status,
-          streamType: def.streamType,
-          streamUrl: def.streamUrl ?? null,
-        },
-      });
-      byCode.set(created.code, created);
-    }
-  }
-  return byCode;
-}
+import { ensureCamerasInDb } from "@/lib/workshop-db";
 
 async function formatDbZones() {
   const zonesFromDb = await prisma.zone.findMany({

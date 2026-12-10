@@ -39,6 +39,9 @@ export interface DetectionBox {
 export interface DetectionEvent {
   id: string;
   timestamp: string;
+  date?: string;
+  cameraId?: string;
+  cameraName?: string;
   zoneId: string;
   zoneLabel: string;
   zoneColor: string;

@@ -20,6 +20,7 @@ interface CctvCanvasProps {
   fillContainer?: boolean;
   useExternalDetections?: boolean;
   externalBadge?: string;
+  modelLabel?: string;
   onDetectionsChange?: (boxes: DetectionBox[], videoTime?: number) => void;
 }
 
@@ -154,6 +155,7 @@ export function CctvCanvas({
   fillContainer = false,
   useExternalDetections = false,
   externalBadge,
+  modelLabel = "mod2.pt",
   onDetectionsChange,
 }: CctvCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -170,40 +172,57 @@ export function CctvCanvas({
   } | null>(null);
   const [clockText, setClockText] = useState("12-11-2026 Thu 08:43:11");
 
-  // Real-time track from mod2.pt inference
-  const [timeline, setTimeline] = useState<Array<{ time: number; boxes: DetectionBox[] }>>([]);
+  // Real-time track from inference JSON
+  const [loadedTrack, setLoadedTrack] = useState<{
+    url: string;
+    timeline: Array<{ time: number; boxes: DetectionBox[] }>;
+  } | null>(null);
   const [currentBoxes, setCurrentBoxes] = useState<DetectionBox[]>([]);
+
+  let trackUrl = "/cctv-detections-track.json";
+  if (
+    streamUrl?.includes("repair-ws-1") ||
+    streamUrl?.includes("ws-1") ||
+    cameraId === "cctv-01"
+  ) {
+    trackUrl = "/cctv-detections-track-ws1.json";
+  } else if (
+    streamUrl?.includes("repair-ws-2") ||
+    streamUrl?.includes("ws-2") ||
+    streamUrl?.includes("cctv-workshop-2") ||
+    cameraId === "cctv-02"
+  ) {
+    trackUrl = "/cctv-detections-track-ws2.json";
+  }
+
+  const timeline = React.useMemo(
+    () =>
+      !useExternalDetections && loadedTrack?.url === trackUrl
+        ? loadedTrack.timeline
+        : [],
+    [useExternalDetections, loadedTrack, trackUrl]
+  );
 
   useEffect(() => {
     if (useExternalDetections) return;
 
-    // Determine which track JSON to load based on video or camera
-    let trackUrl = "/cctv-detections-track.json";
-    if (streamUrl?.includes("repair-ws-1") || streamUrl?.includes("ws-1") || cameraId === "cctv-01") {
-      trackUrl = "/cctv-detections-track-ws1.json";
-    } else if (
-      streamUrl?.includes("repair-ws-2") ||
-      streamUrl?.includes("ws-2") ||
-      streamUrl?.includes("cctv-workshop-2") ||
-      cameraId === "cctv-02"
-    ) {
-      trackUrl = "/cctv-detections-track-ws2.json";
-    }
-
     let cancelled = false;
     lastReportedTimeRef.current = null;
-    setTimeline([]);
-    setCurrentBoxes([]);
 
     const cached = TRACK_CACHE.get(trackUrl);
     if (cached && cached.length > 0) {
-      setTimeline(cached);
-      const videoTime = videoRef.current?.currentTime ?? cached[0].time;
-      const initialBoxes = getInterpolatedBoxes(cached, videoTime);
-      lastReportedTimeRef.current = videoTime;
-      setCurrentBoxes(initialBoxes);
-      onDetectionsChangeRef.current?.(initialBoxes, videoTime);
-      return;
+      Promise.resolve().then(() => {
+        if (cancelled) return;
+        setLoadedTrack({ url: trackUrl, timeline: cached });
+        const videoTime = videoRef.current?.currentTime ?? cached[0].time;
+        const initialBoxes = getInterpolatedBoxes(cached, videoTime);
+        lastReportedTimeRef.current = videoTime;
+        setCurrentBoxes(initialBoxes);
+        onDetectionsChangeRef.current?.(initialBoxes, videoTime);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     fetch(trackUrl)
@@ -212,10 +231,14 @@ export function CctvCanvas({
         if (cancelled) return;
         if (data && Array.isArray(data.timeline)) {
           TRACK_CACHE.set(trackUrl, data.timeline);
-          setTimeline(data.timeline);
+          setLoadedTrack({ url: trackUrl, timeline: data.timeline });
           if (data.timeline.length > 0) {
-            const videoTime = videoRef.current?.currentTime ?? data.timeline[0].time;
-            const initialBoxes = getInterpolatedBoxes(data.timeline, videoTime);
+            const videoTime =
+              videoRef.current?.currentTime ?? data.timeline[0].time;
+            const initialBoxes = getInterpolatedBoxes(
+              data.timeline,
+              videoTime
+            );
             lastReportedTimeRef.current = videoTime;
             setCurrentBoxes(initialBoxes);
             onDetectionsChangeRef.current?.(initialBoxes, videoTime);
@@ -227,46 +250,48 @@ export function CctvCanvas({
     return () => {
       cancelled = true;
     };
-  }, [cameraId, streamUrl, useExternalDetections]);
+  }, [trackUrl, useExternalDetections]);
 
-  const syncBoxesToVideo = (force = false) => {
-    if (!videoRef.current || timeline.length === 0) return;
-    const currentTime = videoRef.current.currentTime;
-    // Update smoothly (~25 Hz cap) so boxes stay pinned to every 10 FPS video frame
-    if (
-      !force &&
-      lastReportedTimeRef.current !== null &&
-      Math.abs(currentTime - lastReportedTimeRef.current) < 0.04
-    ) {
-      return;
-    }
-    lastReportedTimeRef.current = currentTime;
-    const interpolated = getInterpolatedBoxes(timeline, currentTime);
-    setCurrentBoxes(interpolated);
+  const syncBoxesToVideo = React.useCallback(
+    (force = false) => {
+      if (!videoRef.current || timeline.length === 0) return;
+      const currentTime = videoRef.current.currentTime;
+      // Update smoothly (~25 Hz cap) so boxes stay pinned to every 10 FPS video frame
+      if (
+        !force &&
+        lastReportedTimeRef.current !== null &&
+        Math.abs(currentTime - lastReportedTimeRef.current) < 0.04
+      ) {
+        return;
+      }
+      lastReportedTimeRef.current = currentTime;
+      const interpolated = getInterpolatedBoxes(timeline, currentTime);
+      setCurrentBoxes(interpolated);
 
-    const now = performance.now();
-    if (force || now - lastParentNotifyRef.current >= 400) {
-      lastParentNotifyRef.current = now;
-      onDetectionsChangeRef.current?.(interpolated, currentTime);
-    }
-  };
+      const now = performance.now();
+      if (force || now - lastParentNotifyRef.current >= 400) {
+        lastParentNotifyRef.current = now;
+        onDetectionsChangeRef.current?.(interpolated, currentTime);
+      }
+    },
+    [timeline]
+  );
+
+  const syncBoxesToVideoRef = useRef(syncBoxesToVideo);
+  useEffect(() => {
+    syncBoxesToVideoRef.current = syncBoxesToVideo;
+  }, [syncBoxesToVideo]);
 
   useEffect(() => {
     if (timeline.length === 0 || useExternalDetections) return;
     let rafId = 0;
     const tick = () => {
-      syncBoxesToVideo();
+      syncBoxesToVideoRef.current(false);
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [timeline, useExternalDetections]);
-
-  useEffect(() => {
-    if ((!streamUrl && timeline.length === 0) || useExternalDetections) {
-      setCurrentBoxes(detections);
-    }
-  }, [detections, streamUrl, timeline, useExternalDetections]);
+  }, [timeline.length, useExternalDetections]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -358,8 +383,8 @@ export function CctvCanvas({
           loop
           muted
           playsInline
-          onLoadedData={() => syncBoxesToVideo(true)}
-          onSeeked={() => syncBoxesToVideo(true)}
+          onLoadedData={() => syncBoxesToVideoRef.current(true)}
+          onSeeked={() => syncBoxesToVideoRef.current(true)}
           className="absolute inset-0 w-full h-full object-contain object-center"
         />
       ) : (
@@ -445,7 +470,7 @@ export function CctvCanvas({
       ) : (
         <div className="absolute top-2.5 right-2.5 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#111113]/85 border border-white/[0.08] text-[#a1a1a6] font-mono text-[11px] pointer-events-none z-10">
           <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
-          <span>{externalBadge ?? "mod2.pt"}</span>
+          <span>{externalBadge ?? modelLabel}</span>
         </div>
       )}
 
@@ -604,7 +629,7 @@ export function CctvCanvas({
         <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-[#111113]/85 backdrop-blur-sm border border-white/[0.08] text-xs text-[#ededed] pointer-events-none">
           <div className="flex items-center gap-2.5">
             <span className="text-[#a1a1a6] font-normal">
-              Kelas (mod2.pt):
+              Kelas ({modelLabel}):
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-2.5 h-2 rounded-xs bg-[#0089b6]" />

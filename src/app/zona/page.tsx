@@ -31,11 +31,10 @@ export default function ZonaWorkshopPage() {
   const [dirty, setDirty] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (zones.length > 0 && !zones.some((z) => z.id === selectedZoneId)) {
-      setSelectedZoneId(zones[0].id);
-    }
-  }, [zones, selectedZoneId]);
+  const effectiveSelectedZoneId =
+    selectedZoneId && zones.some((z) => z.id === selectedZoneId)
+      ? selectedZoneId
+      : zones[0]?.id ?? null;
 
   useEffect(() => {
     if (!dirty || !canEdit) return;
@@ -222,7 +221,7 @@ export default function ZonaWorkshopPage() {
               showZones={true}
               showDetections={true}
               isEditingZones={canEdit}
-              selectedZoneId={selectedZoneId}
+              selectedZoneId={effectiveSelectedZoneId}
               onSelectZone={setSelectedZoneId}
               onUpdateZonePoints={handleUpdateZonePoints}
             />
@@ -241,7 +240,7 @@ export default function ZonaWorkshopPage() {
               {zones
                 .filter((z) => z.cameraId === currentCamera.id)
                 .map((zone) => {
-                const isSelected = selectedZoneId === zone.id;
+                const isSelected = effectiveSelectedZoneId === zone.id;
                 return (
                   <div
                     key={zone.id}
