@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, Layers, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Check, Copy, Layers, Minus, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { CctvCanvas } from "@/components/CctvCanvas";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
+import {
+  insertLongestEdgePoint,
+  removePolygonPoint,
+} from "@/lib/detection-utils";
 import { DEFAULT_ZONES } from "@/lib/mock-data";
 
 export default function ZonaWorkshopPage() {
@@ -31,10 +35,11 @@ export default function ZonaWorkshopPage() {
   const [dirty, setDirty] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const cameraZones = zones.filter((z) => z.cameraId === currentCamera.id);
   const effectiveSelectedZoneId =
-    selectedZoneId && zones.some((z) => z.id === selectedZoneId)
+    selectedZoneId && cameraZones.some((z) => z.id === selectedZoneId)
       ? selectedZoneId
-      : zones[0]?.id ?? null;
+      : cameraZones[0]?.id ?? null;
 
   useEffect(() => {
     if (!dirty || !canEdit) return;
@@ -113,7 +118,7 @@ export default function ZonaWorkshopPage() {
               Editor Zona Workshop
             </h2>
             <p className="text-xs text-[#737373] mt-0.5">
-              Seret titik sudut polygon langsung pada frame CCTV · Tersimpan ke database
+              Seret titik putih untuk atur sudut, klik tanda + di tengah garis untuk menambah titik polygon, atau klik kanan titik untuk menghapus · Tersimpan ke database
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -299,6 +304,51 @@ export default function ZonaWorkshopPage() {
                         >
                           <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                         </button>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-mono text-[#737373] tabular-nums">
+                        {zone.points.length} titik polygon
+                      </span>
+                      {canEdit && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedZoneId(zone.id);
+                              handleUpdateZonePoints(
+                                zone.id,
+                                insertLongestEdgePoint(zone.points)
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded border border-black/[0.08] bg-white hover:bg-[#f4f4f5] text-[11px] font-medium text-[#171717] transition-colors cursor-pointer"
+                            title="Tambah titik baru pada sisi terpanjang zona"
+                          >
+                            <Plus className="w-3 h-3" strokeWidth={1.5} />
+                            <span>Titik</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={zone.points.length <= 3}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedZoneId(zone.id);
+                              handleUpdateZonePoints(
+                                zone.id,
+                                removePolygonPoint(
+                                  zone.points,
+                                  zone.points.length - 1
+                                )
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded border border-black/[0.08] bg-white hover:bg-[#f4f4f5] text-[11px] font-medium text-[#525252] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            title="Hapus titik terakhir (minimal 3 titik)"
+                          >
+                            <Minus className="w-3 h-3" strokeWidth={1.5} />
+                            <span>Titik</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                     <div className="text-[11px] font-mono text-[#737373] tabular-nums">

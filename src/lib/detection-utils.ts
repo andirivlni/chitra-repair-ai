@@ -1,4 +1,4 @@
-import type { DetectionBox, Zone } from "@/types/workshop";
+import type { DetectionBox, Point2D, Zone } from "@/types/workshop";
 
 export interface DetectionSummary {
   total: number;
@@ -90,4 +90,46 @@ export function getLabelTextColor(
     default:
       return "text-[#f87171]";
   }
+}
+
+export function insertPolygonPoint(
+  points: Point2D[],
+  afterIndex: number
+): Point2D[] {
+  if (points.length === 0) return points;
+  const idx = ((afterIndex % points.length) + points.length) % points.length;
+  const p1 = points[idx];
+  const p2 = points[(idx + 1) % points.length];
+  const midpoint: Point2D = {
+    x: Number(((p1.x + p2.x) / 2).toFixed(1)),
+    y: Number(((p1.y + p2.y) / 2).toFixed(1)),
+  };
+  const next = [...points];
+  next.splice(idx + 1, 0, midpoint);
+  return next;
+}
+
+export function insertLongestEdgePoint(points: Point2D[]): Point2D[] {
+  if (points.length < 2) return points;
+  let longestIdx = 0;
+  let maxDist = -1;
+  for (let i = 0; i < points.length; i++) {
+    const p1 = points[i];
+    const p2 = points[(i + 1) % points.length];
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (dist > maxDist) {
+      maxDist = dist;
+      longestIdx = i;
+    }
+  }
+  return insertPolygonPoint(points, longestIdx);
+}
+
+export function removePolygonPoint(
+  points: Point2D[],
+  index: number
+): Point2D[] {
+  if (points.length <= 3) return points;
+  if (index < 0 || index >= points.length) return points;
+  return points.filter((_, idx) => idx !== index);
 }

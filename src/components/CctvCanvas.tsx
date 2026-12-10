@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import {
+  insertPolygonPoint,
+  removePolygonPoint,
+} from "@/lib/detection-utils";
 import { DetectionBox, Zone } from "@/types/workshop";
 
 interface CctvCanvasProps {
@@ -540,6 +544,60 @@ export function CctvCanvas({
                   </g>
                 )}
 
+                {/* Edge Midpoint Add-Vertex Handles in Edit Mode */}
+                {isEditingZones &&
+                  isSelected &&
+                  onUpdateZonePoints &&
+                  zone.points.map((pt, idx) => {
+                    const nextPt = zone.points[(idx + 1) % zone.points.length];
+                    const mx = (((pt.x + nextPt.x) / 2) / 100) * VIDEO_COORD_W;
+                    const my = (((pt.y + nextPt.y) / 2) / 100) * VIDEO_COORD_H;
+                    return (
+                      <g
+                        key={`${zone.id}-mid-${idx}`}
+                        className="cursor-copy opacity-85 hover:opacity-100"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          onSelectZone?.(zone.id);
+                          const updated = insertPolygonPoint(zone.points, idx);
+                          onUpdateZonePoints(zone.id, updated);
+                          setDraggingVertex({
+                            zoneId: zone.id,
+                            index: idx + 1,
+                          });
+                        }}
+                      >
+                        <title>Klik untuk menambah titik zona</title>
+                        <circle
+                          cx={mx}
+                          cy={my}
+                          r={8}
+                          fill={zone.color}
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                        />
+                        <line
+                          x1={mx - 3.5}
+                          y1={my}
+                          x2={mx + 3.5}
+                          y2={my}
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={mx}
+                          y1={my - 3.5}
+                          x2={mx}
+                          y2={my + 3.5}
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    );
+                  })}
+
                 {/* Draggable Vertices in Edit Mode */}
                 {isEditingZones &&
                   zone.points.map((pt, idx) => (
@@ -553,11 +611,37 @@ export function CctvCanvas({
                       strokeWidth={4.5}
                       className="cursor-grab active:cursor-grabbing"
                       onPointerDown={(e) => {
+                        if (e.button === 2) return;
                         e.stopPropagation();
                         onSelectZone?.(zone.id);
                         setDraggingVertex({ zoneId: zone.id, index: idx });
                       }}
-                    />
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (zone.points.length <= 3 || !onUpdateZonePoints) return;
+                        onSelectZone?.(zone.id);
+                        onUpdateZonePoints(
+                          zone.id,
+                          removePolygonPoint(zone.points, idx)
+                        );
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (zone.points.length <= 3 || !onUpdateZonePoints) return;
+                        onSelectZone?.(zone.id);
+                        onUpdateZonePoints(
+                          zone.id,
+                          removePolygonPoint(zone.points, idx)
+                        );
+                      }}
+                    >
+                      <title>
+                        {zone.points.length > 3
+                          ? `Titik ${idx + 1} · Seret untuk geser · Klik kanan / 2x klik untuk hapus`
+                          : `Titik ${idx + 1} · Seret untuk geser (minimal 3 titik)`}
+                      </title>
+                    </circle>
                   ))}
               </g>
             );

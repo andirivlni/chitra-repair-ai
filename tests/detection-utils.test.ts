@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  insertLongestEdgePoint,
+  insertPolygonPoint,
+  removePolygonPoint,
   resolveBoxZone,
   summarizeDetections,
 } from "../src/lib/detection-utils.ts";
@@ -104,5 +107,26 @@ describe("detection-utils", () => {
       ratio: 50,
     });
     assert.equal(summarizeDetections([]).ratio, 0);
+  });
+
+  it("supports adding and removing polygon points while preserving at least 3 vertices", () => {
+    const rect = [
+      { x: 10, y: 10 },
+      { x: 50, y: 10 },
+      { x: 50, y: 50 },
+      { x: 10, y: 50 },
+    ];
+    const fivePts = insertPolygonPoint(rect, 0);
+    assert.equal(fivePts.length, 5);
+    assert.deepEqual(fivePts[1], { x: 30, y: 10 });
+
+    const sixPts = insertLongestEdgePoint(fivePts);
+    assert.equal(sixPts.length, 6);
+
+    const reduced = removePolygonPoint(fivePts, 1);
+    assert.equal(reduced.length, 4);
+
+    const triangle = rect.slice(0, 3);
+    assert.equal(removePolygonPoint(triangle, 0).length, 3);
   });
 });
