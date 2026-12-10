@@ -48,6 +48,7 @@ export async function GET() {
   try {
     await ensureCamerasInDb();
     const cams = await prisma.camera.findMany({
+      where: { code: { not: "cctv-03" } },
       orderBy: { code: "asc" },
     });
     return NextResponse.json({
@@ -131,7 +132,10 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
-    const cams = await prisma.camera.findMany({ orderBy: { code: "asc" } });
+    const cams = await prisma.camera.findMany({
+      where: { code: { not: "cctv-03" } },
+      orderBy: { code: "asc" },
+    });
 
     return NextResponse.json({
       ok: true,

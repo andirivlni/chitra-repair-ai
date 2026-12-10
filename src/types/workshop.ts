@@ -5,8 +5,6 @@ export type ActivityClass =
   | "Moving Tire"
   | "Not Repairing";
 
-export type ShiftOption = "Shift 1" | "Shift 2" | "Shift 3";
-
 export interface Point2D {
   /** Normalized X coordinate (0-100%) relative to video frame width */
   x: number;
@@ -87,6 +85,5 @@ export interface WorkshopSettings {
   workshopName: string;
   dataMode: "simulation" | "afi_vision";
   afiVisionWebhookSecret: string;
-  shiftSchedules: Record<ShiftOption, string>;
 }
 

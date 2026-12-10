@@ -29,6 +29,10 @@ export interface AuthUser {
   role: UserRole;
 }
 
+export interface AuthSessionSnapshot extends AuthUser {
+  permissions: RolePermissionMap;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   role: UserRole;
@@ -37,7 +41,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   can: (permission: Permission) => boolean;
   canMenu: (menuKey: MenuKey, action?: MenuAction) => boolean;
-  refreshSession: () => Promise<AuthUser | null>;
+  refreshSession: () => Promise<AuthSessionSnapshot | null>;
   logout: () => Promise<void>;
 }
 
@@ -52,46 +56,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
   const [loading, setLoading] = useState<boolean>(true);
   const lastSyncedAtRef = useRef<number>(0);
+  const loggingOutRef = useRef<boolean>(false);
 
-  const refreshSession = useCallback(async (): Promise<AuthUser | null> => {
-    try {
-      const res = await fetch("/api/auth/permissions", {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!res.ok) {
+  const refreshSession =
+    useCallback(async (): Promise<AuthSessionSnapshot | null> => {
+      try {
+        const res = await fetch("/api/auth/permissions", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          setUser(null);
+          setPermissions(null);
+          return null;
+        }
+        const data = await res.json();
+        lastSyncedAtRef.current = Date.now();
+        if (data && data.authenticated && data.user) {
+          loggingOutRef.current = false;
+          const nextRole = normalizeRole(data.user.role);
+          const nextPermissions: RolePermissionMap =
+            data.permissions ?? getDefaultPermissionsForRole(nextRole);
+          const nextUser: AuthUser = {
+            id: data.user.id,
+            name: data.user.name ?? "User",
+            email: data.user.email ?? "",
+            role: nextRole,
+          };
+          setUser(nextUser);
+          setPermissions(nextPermissions);
+          return { ...nextUser, permissions: nextPermissions };
+        }
         setUser(null);
         setPermissions(null);
         return null;
+      } catch {
+        setUser(null);
+        setPermissions(null);
+        return null;
+      } finally {
+        setLoading(false);
       }
-      const data = await res.json();
-      lastSyncedAtRef.current = Date.now();
-      if (data && data.authenticated && data.user) {
-        const nextRole = normalizeRole(data.user.role);
-        const nextUser: AuthUser = {
-          id: data.user.id,
-          name: data.user.name ?? "User",
-          email: data.user.email ?? "",
-          role: nextRole,
-        };
-        setUser(nextUser);
-        setPermissions(
-          data.permissions ?? getDefaultPermissionsForRole(nextRole)
-        );
-        return nextUser;
-      }
-      setUser(null);
-      setPermissions(null);
-      return null;
-    } catch {
-      setUser(null);
-      setPermissions(null);
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    }, []);
 
   // Avoid re-fetching DB permissions on every route click when already cached recently
   useEffect(() => {
@@ -104,7 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Redirect to /login if session was revoked in DB or missing on protected pages
   useEffect(() => {
-    if (!loading && !user && pathname !== "/login") {
+    if (pathname === "/login") {
+      loggingOutRef.current = false;
+      return;
+    }
+    if (!loading && !user && !loggingOutRef.current) {
       const safePath = sanitizeNextPath(pathname);
       const nextParam =
         safePath !== "/" ? `?next=${encodeURIComponent(safePath)}` : "";
@@ -113,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loading, user, pathname, router]);
 
   const logout = useCallback(async () => {
+    loggingOutRef.current = true;
     try {
       await fetch("/api/auth/sign-out", {
         method: "POST",

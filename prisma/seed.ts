@@ -21,12 +21,13 @@ async function main() {
     },
   });
 
-  await prisma.camera.upsert({
+  const cctv2 = await prisma.camera.upsert({
     where: { code: "cctv-02" },
     update: {
       name: "CCTV 02",
       location: "Repair WS 2",
       status: "online",
+      streamUrl: "/video/repair-ws-2.mp4",
     },
     create: {
       code: "cctv-02",
@@ -34,6 +35,7 @@ async function main() {
       location: "Repair WS 2",
       status: "online",
       streamType: "simulation",
+      streamUrl: "/video/repair-ws-2.mp4",
     },
   });
 
@@ -42,7 +44,52 @@ async function main() {
     where: { code: "cctv-03" },
   });
 
-  // 2. Zones for CCTV 01
+  // 2. Zones for CCTV 01 & CCTV 02
+  const existingCctv2Zones = await prisma.zone.findMany({
+    where: { cameraId: cctv2.id },
+  });
+  if (existingCctv2Zones.length === 0) {
+    await prisma.zone.createMany({
+      data: [
+        {
+          code: "Z1",
+          name: "Repair Bay A",
+          color: "#eab308",
+          cameraId: cctv2.id,
+          pointsJson: JSON.stringify([
+            { x: 18, y: 84 },
+            { x: 30, y: 50 },
+            { x: 62, y: 52 },
+            { x: 56, y: 88 },
+          ]),
+        },
+        {
+          code: "Z2",
+          name: "Repair Bay B",
+          color: "#9333ea",
+          cameraId: cctv2.id,
+          pointsJson: JSON.stringify([
+            { x: 26, y: 36 },
+            { x: 46, y: 32 },
+            { x: 56, y: 44 },
+            { x: 31, y: 48 },
+          ]),
+        },
+        {
+          code: "Z3",
+          name: "Support Area",
+          color: "#06b6d4",
+          cameraId: cctv2.id,
+          pointsJson: JSON.stringify([
+            { x: 68, y: 34 },
+            { x: 86, y: 36 },
+            { x: 83, y: 80 },
+            { x: 64, y: 76 },
+          ]),
+        },
+      ],
+    });
+  }
   const existingZones = await prisma.zone.findMany({
     where: { cameraId: cctv1.id },
   });

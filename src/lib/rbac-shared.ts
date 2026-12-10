@@ -15,7 +15,6 @@ export type MenuKey =
   | "laporan"
   | "zona"
   | "cv_config"
-  | "model_ai"
   | "pengaturan"
   | "user_management"
   | "role_permission";
@@ -93,16 +92,9 @@ export const MENU_GROUPS: MenuGroupDefinition[] = [
       },
       {
         key: "cv_config",
-        label: "Vision Studio",
+        label: "Vision & Model AI",
         href: "/cv-config",
-        resource: "/cv-config • Inference Engine",
-        groupId: "vision",
-      },
-      {
-        key: "model_ai",
-        label: "Model AI",
-        href: "/model-ai",
-        resource: "/model-ai • /api/models",
+        resource: "/cv-config • Inference, Model AI & Webhook",
         groupId: "vision",
       },
     ],
@@ -138,13 +130,18 @@ export const MENU_GROUPS: MenuGroupDefinition[] = [
 
 export const ALL_MENUS: MenuDefinition[] = MENU_GROUPS.flatMap((g) => g.items);
 
-export const VALID_APP_ROUTES = new Set<string>(
-  ALL_MENUS.map((m) => m.href)
-);
+export const VALID_APP_ROUTES = new Set<string>([
+  ...ALL_MENUS.map((m) => m.href),
+  "/model-ai",
+]);
 
-export const ROUTE_TO_MENU_KEY: Record<string, MenuKey> = Object.fromEntries(
-  ALL_MENUS.map((m) => [m.href, m.key])
-) as Record<string, MenuKey>;
+export const ROUTE_TO_MENU_KEY: Record<string, MenuKey> = {
+  ...(Object.fromEntries(ALL_MENUS.map((m) => [m.href, m.key])) as Record<
+    string,
+    MenuKey
+  >),
+  "/model-ai": "cv_config",
+};
 
 export function createEmptyPermissionMap(
   scope = "SEMUA WS"
@@ -155,7 +152,6 @@ export function createEmptyPermissionMap(
     laporan: { view: false, edit: false, delete: false, full: false, scope },
     zona: { view: false, edit: false, delete: false, full: false, scope },
     cv_config: { view: false, edit: false, delete: false, full: false, scope },
-    model_ai: { view: false, edit: false, delete: false, full: false, scope },
     pengaturan: { view: false, edit: false, delete: false, full: false, scope },
     user_management: {
       view: false,
@@ -183,7 +179,6 @@ export function createFullPermissionMap(
     laporan: { view: true, edit: true, delete: true, full: true, scope },
     zona: { view: true, edit: true, delete: true, full: true, scope },
     cv_config: { view: true, edit: true, delete: true, full: true, scope },
-    model_ai: { view: true, edit: true, delete: true, full: true, scope },
     pengaturan: { view: true, edit: true, delete: true, full: true, scope },
     user_management: {
       view: true,
@@ -211,7 +206,6 @@ export function createViewOnlyPermissionMap(
     laporan: { view: true, edit: false, delete: false, full: false, scope },
     zona: { view: false, edit: false, delete: false, full: false, scope },
     cv_config: { view: false, edit: false, delete: false, full: false, scope },
-    model_ai: { view: false, edit: false, delete: false, full: false, scope },
     pengaturan: { view: false, edit: false, delete: false, full: false, scope },
     user_management: {
       view: false,
@@ -251,7 +245,7 @@ export const DEFAULT_ROLE_DEFINITIONS: Array<{
     slug: "supervisor",
     name: "Supervisor",
     description:
-      "Kontrol operasional workshop: monitoring CCTV, export laporan, konfigurasi zona, dan Vision Studio.",
+      "Kontrol operasional workshop: monitoring CCTV, export laporan, konfigurasi zona, serta Vision & Model AI.",
     scope: "SEMUA SITE",
     isSystem: true,
     permissions: {
@@ -260,7 +254,6 @@ export const DEFAULT_ROLE_DEFINITIONS: Array<{
       laporan: { view: true, edit: true, delete: false, full: false, scope: "SEMUA WS" },
       zona: { view: true, edit: true, delete: true, full: true, scope: "SEMUA WS" },
       cv_config: { view: true, edit: true, delete: false, full: false, scope: "SEMUA WS" },
-      model_ai: { view: false, edit: false, delete: false, full: false, scope: "SEMUA WS" },
       pengaturan: { view: false, edit: false, delete: false, full: false, scope: "SEMUA WS" },
       user_management: {
         view: false,
@@ -318,7 +311,9 @@ export function parsePermissionMap(
       Partial<MenuPermission>
     >;
     for (const menu of ALL_MENUS) {
-      const entry = parsed[menu.key];
+      const entry =
+        parsed[menu.key] ??
+        (menu.key === "cv_config" ? parsed.model_ai : undefined);
       if (entry && typeof entry === "object") {
         const full = Boolean(entry.full);
         const edit = full || Boolean(entry.edit);
@@ -394,9 +389,8 @@ export function hasPermission(
     case "zones:edit":
       return hasMenuPermission(effective, "zona", "edit");
     case "cv:configure":
-      return hasMenuPermission(effective, "cv_config", "edit");
     case "models:manage":
-      return hasMenuPermission(effective, "model_ai", "edit");
+      return hasMenuPermission(effective, "cv_config", "edit");
     case "settings:manage":
       return (
         hasMenuPermission(effective, "pengaturan", "view") ||
@@ -415,4 +409,30 @@ export function sanitizeNextPath(path?: string | null): string {
   if (!path) return "/";
   const clean = path.split("?")[0];
   return VALID_APP_ROUTES.has(clean) ? path : "/";
+}
+
+export function getFirstAllowedRoute(
+  matrix?: RolePermissionMap | null,
+  role?: string | null
+): string | null {
+  const effective = matrix ?? getDefaultPermissionsForRole(role);
+  const first = ALL_MENUS.find((item) =>
+    hasMenuPermission(effective, item.key, "view")
+  );
+  return first ? first.href : null;
+}
+
+export function resolveAllowedNextPath(
+  path: string | null | undefined,
+  matrix?: RolePermissionMap | null,
+  role?: string | null
+): string {
+  const effective = matrix ?? getDefaultPermissionsForRole(role);
+  const safePath = sanitizeNextPath(path);
+  const cleanPath = safePath.split("?")[0];
+  const menuKey = ROUTE_TO_MENU_KEY[cleanPath];
+  if (menuKey && hasMenuPermission(effective, menuKey, "view")) {
+    return safePath;
+  }
+  return getFirstAllowedRoute(effective, role) ?? "/";
 }

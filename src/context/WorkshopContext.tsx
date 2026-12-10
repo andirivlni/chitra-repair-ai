@@ -10,10 +10,10 @@ import React, {
   useState,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { formatLocalDateKey } from "@/lib/date-utils";
 import {
   DEFAULT_CAMERAS,
   DEFAULT_DETECTIONS_BY_CAMERA,
-  DEFAULT_DURATION_BY_SHIFT,
   DEFAULT_EVENTS,
   DEFAULT_MODELS,
   DEFAULT_SETTINGS,
@@ -24,10 +24,8 @@ import {
   CameraFeed,
   DetectionBox,
   DetectionEvent,
-  ShiftOption,
   WorkshopSettings,
   Zone,
-  ZoneDurationSummary,
 } from "@/types/workshop";
 
 interface WorkshopContextValue {
@@ -42,10 +40,24 @@ interface WorkshopContextValue {
     partial: Partial<Omit<CameraFeed, "id">>
   ) => Promise<boolean>;
   detectionsByCamera: Record<string, DetectionBox[]>;
-  durationByShift: Record<ShiftOption, ZoneDurationSummary[]>;
   events: DetectionEvent[];
   addEvent: (event: Omit<DetectionEvent, "id">) => void;
   refreshEvents: () => Promise<void>;
+  logDetectionToDb: (payload: {
+    cameraId: string;
+    zoneId?: string;
+    label: string;
+    confidence: number;
+    trackId?: string;
+    durationSec?: number;
+  }) => Promise<DetectionEvent | null>;
+  recordZoneDuration: (payload: {
+    zoneId?: string;
+    cameraId?: string;
+    date?: string;
+    repairingMinutes?: number;
+    notRepairingMinutes?: number;
+  }) => Promise<boolean>;
   models: AIModelConfig[];
   activeModel: AIModelConfig;
   modelsSyncError: string | null;
@@ -57,8 +69,6 @@ interface WorkshopContextValue {
   deleteModel: (id: string) => Promise<{ ok: boolean; error?: string }>;
   settings: WorkshopSettings;
   updateSettings: (partial: Partial<WorkshopSettings>) => void;
-  selectedShift: ShiftOption;
-  setSelectedShift: (shift: ShiftOption) => void;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
   selectedCameraId: string;
@@ -98,17 +108,13 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
   const [detectionsByCamera, setDetectionsByCamera] = useState<
     Record<string, DetectionBox[]>
   >(DEFAULT_DETECTIONS_BY_CAMERA);
-  const [durationByShift] = useState<Record<ShiftOption, ZoneDurationSummary[]>>(
-    DEFAULT_DURATION_BY_SHIFT
-  );
   const [events, setEvents] = useState<DetectionEvent[]>(DEFAULT_EVENTS);
   const [models, setModels] = useState<AIModelConfig[]>(DEFAULT_MODELS);
   const [modelsSyncError, setModelsSyncError] = useState<string | null>(null);
   const [settings, setSettings] = useState<WorkshopSettings>(DEFAULT_SETTINGS);
 
-  const [selectedShift, setSelectedShift] = useState<ShiftOption>("Shift 1");
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
+    formatLocalDateKey()
   );
   const [selectedCameraId, setSelectedCameraId] = useState<string>("cctv-01");
   const [isLive, setIsLive] = useState<boolean>(true);
@@ -470,6 +476,69 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     ]);
   }, []);
 
+  const logDetectionToDb = useCallback(
+    async (payload: {
+      cameraId: string;
+      zoneId?: string;
+      label: string;
+      confidence: number;
+      trackId?: string;
+      durationSec?: number;
+    }): Promise<DetectionEvent | null> => {
+      try {
+        const res = await fetch("/api/events", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok || !data?.event) {
+          return null;
+        }
+        const created: DetectionEvent = {
+          id: data.event.id,
+          timestamp: data.event.timestamp,
+          cameraId: data.event.cameraId,
+          zoneId: data.event.zoneId,
+          zoneLabel: data.event.zoneLabel,
+          zoneColor: data.event.zoneColor,
+          label: data.event.label,
+          confidence: data.event.confidence,
+          trackId: data.event.trackId,
+        };
+        setEvents((prev) => [created, ...prev.slice(0, 29)]);
+        return created;
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
+  const recordZoneDuration = useCallback(
+    async (payload: {
+      zoneId?: string;
+      cameraId?: string;
+      date?: string;
+      repairingMinutes?: number;
+      notRepairingMinutes?: number;
+    }): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/reports", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    },
+    []
+  );
+
   // Gentle live simulation tick
   useEffect(() => {
     if (!isLive || settings.dataMode !== "simulation") return;
@@ -548,10 +617,11 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         setCameras,
         updateCamera,
         detectionsByCamera,
-        durationByShift,
         events,
         addEvent,
         refreshEvents,
+        logDetectionToDb,
+        recordZoneDuration,
         models,
         activeModel,
         modelsSyncError,
@@ -561,8 +631,6 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         deleteModel,
         settings,
         updateSettings,
-        selectedShift,
-        setSelectedShift,
         selectedDate,
         setSelectedDate,
         selectedCameraId,

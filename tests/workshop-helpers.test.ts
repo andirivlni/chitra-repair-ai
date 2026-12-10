@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  formatLocalDateKey,
+  getLocalDayBoundsUtc,
+  toLocalDateKeyFromUtc,
+  toLocalTimeStringFromUtc,
+} from "../src/lib/date-utils.ts";
+import {
   DEFAULT_CAMERAS,
   DEFAULT_MODELS,
   DEFAULT_ZONES,
@@ -35,5 +41,19 @@ describe("workshop mock/default helpers", () => {
       assert.ok(m.confidenceThreshold > 0 && m.confidenceThreshold < 1);
       assert.ok(m.classes.length > 0);
     }
+  });
+});
+
+describe("date-utils", () => {
+  it("formats local date key and UTC day bounds for UTC+8", () => {
+    assert.equal(formatLocalDateKey(new Date(2026, 11, 10, 8, 0)), "2026-12-10");
+    // UTC+8 => getTimezoneOffset() = -480
+    const bounds = getLocalDayBoundsUtc("2026-12-10", -480);
+    assert.equal(bounds.start.toISOString(), "2026-12-09T16:00:00.000Z");
+    assert.equal(bounds.end.toISOString(), "2026-12-10T15:59:59.999Z");
+
+    const sampleUtc = new Date("2026-12-10T00:34:00.000Z"); // 08:34:00 UTC+8
+    assert.equal(toLocalDateKeyFromUtc(sampleUtc, -480), "2026-12-10");
+    assert.equal(toLocalTimeStringFromUtc(sampleUtc, -480), "08:34:00");
   });
 });

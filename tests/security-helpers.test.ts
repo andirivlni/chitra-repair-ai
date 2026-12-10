@@ -5,6 +5,7 @@ import {
   extractProvidedSecret,
   timingSafeSecretMatch,
 } from "../src/lib/ingest-secret.ts";
+import { buildPostgresDatasourceUrl } from "../src/lib/prisma-url.ts";
 
 describe("ingest-secret", () => {
   it("extracts custom headers before Bearer token", () => {
@@ -63,5 +64,25 @@ describe("cv-engine-url", () => {
       resolveSafeEngineUrl("http://metadata.google.internal/computeMetadata"),
       null
     );
+  });
+});
+
+describe("prisma-url", () => {
+  it("appends Neon pool defaults without overriding existing params", () => {
+    const base = "postgresql://user:pass@ep-test-pooler.neon.tech/neondb?sslmode=require";
+    const tuned = buildPostgresDatasourceUrl(base);
+    assert.ok(tuned);
+    const parsed = new URL(tuned);
+    assert.equal(parsed.searchParams.get("sslmode"), "require");
+    assert.equal(parsed.searchParams.get("connection_limit"), "5");
+    assert.equal(parsed.searchParams.get("connect_timeout"), "15");
+    assert.equal(parsed.searchParams.get("pool_timeout"), "15");
+
+    const custom =
+      "postgresql://user:pass@localhost:5432/db?connection_limit=2&connect_timeout=5";
+    const preserved = new URL(buildPostgresDatasourceUrl(custom)!);
+    assert.equal(preserved.searchParams.get("connection_limit"), "2");
+    assert.equal(preserved.searchParams.get("connect_timeout"), "5");
+    assert.equal(preserved.searchParams.get("pool_timeout"), "15");
   });
 });

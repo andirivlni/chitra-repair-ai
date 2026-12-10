@@ -18,75 +18,25 @@ import { CctvCanvas } from "@/components/CctvCanvas";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
 import { getRoleLabel } from "@/lib/rbac-shared";
-import { DetectionBox, Zone } from "@/types/workshop";
-
-function isPointInPolygon(
-  x: number,
-  y: number,
-  points: { x: number; y: number }[]
-): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const xi = points[i].x;
-    const yi = points[i].y;
-    const xj = points[j].x;
-    const yj = points[j].y;
-    const intersect =
-      yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-function resolveBoxZone(box: DetectionBox, cameraZones: Zone[]): Zone | undefined {
-  if (box.zoneId) {
-    const explicit = cameraZones.find((z) => z.id === box.zoneId);
-    if (explicit) return explicit;
-  }
-  const cx = box.x + box.w / 2;
-  const footY = box.y + box.h * 0.75;
-  const centerY = box.y + box.h / 2;
-  return (
-    cameraZones.find((z) => isPointInPolygon(cx, footY, z.points)) ??
-    cameraZones.find((z) => isPointInPolygon(cx, centerY, z.points))
-  );
-}
-
-function getLabelBadgeClasses(label: string): { badge: string; dot: string } {
-  switch (label) {
-    case "Repairing":
-      return {
-        badge: "bg-[#0089b6]/15 text-[#7dd3fc] border-[#0089b6]/30",
-        dot: "bg-[#0089b6]",
-      };
-    case "Moving Tire":
-      return {
-        badge: "bg-violet-500/15 text-violet-300 border-violet-500/30",
-        dot: "bg-violet-400",
-      };
-    case "Sweeping":
-      return {
-        badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-        dot: "bg-amber-400",
-      };
-    default:
-      return {
-        badge: "bg-[#e5484d]/15 text-[#f28b8e] border-[#e5484d]/30",
-        dot: "bg-[#e5484d]",
-      };
-  }
-}
+import { formatLocalDateKey } from "@/lib/date-utils";
+import {
+  getLabelTextColor,
+  resolveBoxZone,
+  summarizeDetections,
+} from "@/lib/detection-utils";
+import { DetectionBox } from "@/types/workshop";
 
 export default function OverviewPage() {
-  const { user, role, can, isAuthenticated, logout } = useAuth();
+  const { user, role, can, canMenu, isAuthenticated, logout } = useAuth();
   const {
     zones,
     cameras,
     detectionsByCamera,
     events,
+    logDetectionToDb,
+    recordZoneDuration,
     activeModel,
     settings,
-    selectedShift,
     selectedCameraId,
     setSelectedCameraId,
   } = useWorkshop();
@@ -114,6 +64,14 @@ export default function OverviewPage() {
     signature: "",
     cameraId: "",
   });
+  const lastDbPersistedRef = useRef<{ ts: number; signature: string; cameraId: string }>({
+    ts: 0,
+    signature: "",
+    cameraId: "",
+  });
+  const zoneAccumRef = useRef<
+    Map<string, { repairingSec: number; notRepairingSec: number }>
+  >(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
 
   const currentCamera =
@@ -191,6 +149,11 @@ export default function OverviewPage() {
     mobileTelemetry?.active && mobileTelemetry.cameraId === currentCamera.id
   );
   const activeModelLabel = activeModel.fileName ?? activeModel.name;
+  const canPersistTelemetry =
+    canMenu("overview", "edit") &&
+    isAuthenticated &&
+    !isMobileFeedActive &&
+    settings.dataMode !== "afi_vision";
 
   const handleLiveDetections = useCallback(
     (boxes: DetectionBox[]) => {
@@ -220,7 +183,7 @@ export default function OverviewPage() {
       const changed = lastFeedPushRef.current.signature !== signature;
       const elapsed = now - lastFeedPushRef.current.ts;
 
-      if (cameraSwitched || (changed && elapsed >= 1500) || elapsed >= 4000) {
+      if (cameraSwitched || (changed && elapsed >= 1500)) {
         lastFeedPushRef.current = { ts: now, signature, cameraId: currentCamera.id };
         const nowStr = new Date().toTimeString().slice(0, 8);
         setLiveFeedEvents((prev) => [
@@ -261,26 +224,109 @@ export default function OverviewPage() {
     activeModel.confidenceThreshold,
   ]);
 
-  const kpis = useMemo(() => {
-    const total = cameraDetections.length;
-    const repairing = cameraDetections.filter(
-      (d) => d.label === "Repairing"
-    ).length;
-    const movingTire = cameraDetections.filter(
-      (d) => d.label === "Moving Tire"
-    ).length;
-    const sweeping = cameraDetections.filter(
-      (d) => d.label === "Sweeping"
-    ).length;
-    const notWorking = cameraDetections.filter(
-      (d) => d.label === "Not Working" || d.label === "Not Repairing"
-    ).length;
-    const ratio = total > 0 ? Math.round((repairing / total) * 100) : 0;
-    return { total, repairing, movingTire, sweeping, notWorking, ratio };
-  }, [cameraDetections]);
+  // Persist live detections to PostgreSQL as soon as auth & detections are ready
+  useEffect(() => {
+    if (!canPersistTelemetry || cameraDetections.length === 0) return;
+
+    const sorted = [...cameraDetections].sort((a, b) => {
+      if (a.label === "Repairing" && b.label !== "Repairing") return -1;
+      if (b.label === "Repairing" && a.label !== "Repairing") return 1;
+      return b.confidence - a.confidence;
+    });
+    const primary = sorted[0];
+    const matchedZone = resolveBoxZone(primary, currentCameraZones);
+    const signature = `${currentCamera.id}|${matchedZone?.id ?? "none"}|${primary.label}|${cameraDetections.length}`;
+    const now = Date.now();
+    const prev = lastDbPersistedRef.current;
+    const cameraSwitched = prev.cameraId !== currentCamera.id;
+    const changed = prev.signature !== signature;
+    const elapsed = now - prev.ts;
+
+    if (cameraSwitched || (changed && elapsed >= 8000) || elapsed >= 30_000) {
+      lastDbPersistedRef.current = {
+        ts: now,
+        signature,
+        cameraId: currentCamera.id,
+      };
+      logDetectionToDb({
+        cameraId: currentCamera.id,
+        zoneId: matchedZone?.id,
+        label: primary.label,
+        confidence: primary.confidence,
+        trackId: primary.trackId,
+        durationSec: 10,
+      });
+    }
+  }, [
+    canPersistTelemetry,
+    cameraDetections,
+    currentCamera.id,
+    currentCameraZones,
+    logDetectionToDb,
+  ]);
+
+  const latestDetectionsRef = useRef(cameraDetections);
+  const latestZonesRef = useRef(currentCameraZones);
+  useEffect(() => {
+    latestDetectionsRef.current = cameraDetections;
+    latestZonesRef.current = currentCameraZones;
+  }, [cameraDetections, currentCameraZones]);
+
+  // Periodically accumulate zone activity seconds and flush completed minutes to ShiftDuration
+  useEffect(() => {
+    if (!canPersistTelemetry) return;
+
+    const timer = setInterval(() => {
+      const boxes = latestDetectionsRef.current;
+      const camZones = latestZonesRef.current;
+      if (boxes.length === 0 || camZones.length === 0) return;
+
+      for (const z of camZones) {
+        const inZone = boxes.filter(
+          (d) => resolveBoxZone(d, camZones)?.id === z.id
+        );
+        if (inZone.length === 0) continue;
+
+        const hasRepairing = inZone.some((d) => d.label === "Repairing");
+        const bucket = zoneAccumRef.current.get(z.id) ?? {
+          repairingSec: 0,
+          notRepairingSec: 0,
+        };
+        if (hasRepairing) {
+          bucket.repairingSec += 15;
+        } else {
+          bucket.notRepairingSec += 15;
+        }
+
+        const repMins = Math.floor(bucket.repairingSec / 60);
+        const notRepMins = Math.floor(bucket.notRepairingSec / 60);
+        if (repMins > 0 || notRepMins > 0) {
+          bucket.repairingSec -= repMins * 60;
+          bucket.notRepairingSec -= notRepMins * 60;
+          recordZoneDuration({
+            zoneId: z.id,
+            cameraId: currentCamera.id,
+            date: formatLocalDateKey(),
+            repairingMinutes: repMins,
+            notRepairingMinutes: notRepMins,
+          });
+        }
+        zoneAccumRef.current.set(z.id, bucket);
+      }
+    }, 15_000);
+
+    return () => clearInterval(timer);
+  }, [canPersistTelemetry, currentCamera.id, recordZoneDuration]);
+
+  const kpis = useMemo(
+    () => summarizeDetections(cameraDetections),
+    [cameraDetections]
+  );
 
   const displayedEvents =
     settings.dataMode === "afi_vision"
+      ? events
+      : events.length > 0 && canPersistTelemetry
       ? events
       : liveFeedEvents.length > 0
       ? liveFeedEvents
@@ -416,7 +462,7 @@ export default function OverviewPage() {
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-right font-mono text-xs leading-tight hidden xl:block mr-1 tabular-nums">
             <div className="text-[#ededed]">{clockText}</div>
-            <div className="text-[11px] text-[#76767d]">{selectedShift}</div>
+            <div className="text-[11px] text-[#76767d]">Real-time</div>
           </div>
 
           <button
@@ -569,93 +615,70 @@ export default function OverviewPage() {
           </div>
         </div>
 
-        {/* Right: Operations Telemetry Sidebar */}
-        <div className="w-full lg:w-[348px] xl:w-[372px] shrink-0 flex flex-col justify-between gap-3 overflow-y-auto">
-          {/* Card 1: Efisiensi workshop */}
-          <div className="rounded-xl bg-[#17171a] border border-white/[0.08] p-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#ededed]">
-                Efisiensi workshop
-              </span>
-              <span className="font-mono text-[#76767d] tabular-nums">
-                Target ≥ 75%
-              </span>
+        {/* Right: Unified Operations Telemetry Panel */}
+        <aside className="w-full lg:w-[340px] xl:w-[364px] shrink-0 rounded-xl bg-[#141416] border border-white/[0.08] flex flex-col divide-y divide-white/[0.08] overflow-y-auto">
+          {/* Section 1: Efisiensi workshop */}
+          <section className="p-4 space-y-3">
+            <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#76767d]">
+              <span className="font-medium">Efisiensi workshop</span>
+              <span className="font-mono tabular-nums">Target ≥ 75%</span>
             </div>
 
-            <div className="mt-4 flex items-center gap-4">
-              <div className="relative w-18 h-18 shrink-0 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15.5"
-                    fill="none"
-                    stroke="#26262b"
-                    strokeWidth="3"
-                  />
-                  {kpis.ratio > 0 && (
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r="15.5"
-                      fill="none"
-                      stroke={gaugeColor}
-                      strokeWidth="3"
-                      strokeDasharray="97.39"
-                      strokeDashoffset={
-                        97.39 - (97.39 * Math.min(100, kpis.ratio)) / 100
-                      }
-                      strokeLinecap="butt"
-                      className="transition-[stroke-dashoffset] duration-300 ease-out"
-                    />
-                  )}
-                </svg>
-                <div className="absolute flex flex-col items-center justify-center text-center">
-                  <span className="text-xl font-medium text-[#ededed] tabular-nums leading-none">
-                    {kpis.ratio}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-1">
-                <div className="text-xs font-medium text-[#ededed] flex items-center gap-1.5">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      kpis.total === 0
-                        ? "bg-[#76767d]"
-                        : kpis.ratio >= 75
-                        ? "bg-[#4cc38a]"
-                        : "bg-[#f18f38]"
-                    }`}
-                  />
-                  <span>
-                    {kpis.total === 0
-                      ? "Menunggu deteksi"
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-[32px] font-semibold tracking-tight text-[#ededed] tabular-nums leading-none">
+                  {kpis.ratio}%
+                </span>
+                <span
+                  className={`text-xs font-medium ${
+                    kpis.total === 0
+                      ? "text-[#76767d]"
                       : kpis.ratio >= 75
-                      ? "Optimal"
-                      : "Perlu penyesuaian"}
-                  </span>
-                </div>
-                <p className="text-xs text-[#a1a1a6] leading-snug tabular-nums">
-                  {kpis.repairing} dari {kpis.total} mekanik aktif mereparasi ban
-                </p>
+                      ? "text-[#4cc38a]"
+                      : kpis.ratio >= 40
+                      ? "text-[#f18f38]"
+                      : "text-[#e5484d]"
+                  }`}
+                >
+                  {kpis.total === 0
+                    ? "Menunggu"
+                    : kpis.ratio >= 75
+                    ? "Di atas target"
+                    : "Di bawah target"}
+                </span>
               </div>
-            </div>
-          </div>
-
-          {/* Card 2: Distribusi kerja */}
-          <div className="rounded-xl bg-[#17171a] border border-white/[0.08] p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#ededed]">
-                Distribusi kerja
+              <span className="text-xs text-[#a1a1a6] font-mono tabular-nums">
+                {kpis.repairing}/{kpis.total} aktif
               </span>
-              <span className="font-mono text-[#a1a1a6] tabular-nums">
-                {kpis.total} mekanik
+            </div>
+
+            <div className="relative h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div
+                className="h-full transition-[width] duration-300 ease-out"
+                style={{
+                  width: `${Math.min(100, kpis.ratio)}%`,
+                  backgroundColor: gaugeColor,
+                }}
+              />
+              <div
+                className="absolute top-0 bottom-0 w-px bg-white/35"
+                style={{ left: "75%" }}
+                title="Target 75%"
+              />
+            </div>
+          </section>
+
+          {/* Section 2: Distribusi aktivitas */}
+          <section className="p-4 space-y-3">
+            <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#76767d]">
+              <span className="font-medium">Aktivitas mekanik</span>
+              <span className="font-mono text-[#a1a1a6] tabular-nums normal-case">
+                {kpis.total} terdeteksi
               </span>
             </div>
 
             <svg
-              className="w-full h-2 rounded bg-[#202024] block"
+              className="w-full h-1.5 rounded-full bg-white/[0.06] block overflow-hidden"
               viewBox="0 0 100 10"
               preserveAspectRatio="none"
               role="img"
@@ -705,41 +728,41 @@ export default function OverviewPage() {
                   );
                 })()
               ) : (
-                <rect x={0} y={0} width={100} height={10} fill="#202024" />
+                <rect x={0} y={0} width={100} height={10} fill="transparent" />
               )}
             </svg>
 
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202024] border border-white/[0.06]">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs pt-0.5">
+              <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#a1a1a6]">
-                  <span className="w-2 h-2 rounded-xs bg-[#0089b6]" />
+                  <span className="w-1.5 h-1.5 rounded-xs bg-[#0089b6]" />
                   Repairing
                 </span>
                 <span className="font-mono font-medium text-[#ededed] tabular-nums">
                   {kpis.repairing}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202024] border border-white/[0.06]">
+              <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#a1a1a6]">
-                  <span className="w-2 h-2 rounded-xs bg-violet-500" />
+                  <span className="w-1.5 h-1.5 rounded-xs bg-violet-500" />
                   Moving Tire
                 </span>
                 <span className="font-mono font-medium text-[#ededed] tabular-nums">
                   {kpis.movingTire}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202024] border border-white/[0.06]">
+              <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#a1a1a6]">
-                  <span className="w-2 h-2 rounded-xs bg-amber-500" />
+                  <span className="w-1.5 h-1.5 rounded-xs bg-amber-500" />
                   Sweeping
                 </span>
                 <span className="font-mono font-medium text-[#ededed] tabular-nums">
                   {kpis.sweeping}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202024] border border-white/[0.06]">
+              <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#a1a1a6]">
-                  <span className="w-2 h-2 rounded-xs bg-[#e5484d]" />
+                  <span className="w-1.5 h-1.5 rounded-xs bg-[#e5484d]" />
                   Not Working
                 </span>
                 <span className="font-mono font-medium text-[#ededed] tabular-nums">
@@ -747,102 +770,107 @@ export default function OverviewPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Card 3: Okupansi area */}
-          <div className="rounded-xl bg-[#17171a] border border-white/[0.08] p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#ededed]">
+          {/* Section 3: Okupansi area */}
+          <section className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#76767d]">
+              <span className="font-medium">
                 Okupansi area · {currentCamera.name}
               </span>
-              <span className="font-mono text-[#76767d] tabular-nums">
+              <span className="font-mono tabular-nums normal-case">
                 {currentCameraZones.length} zona
               </span>
             </div>
 
-            <div className="space-y-1.5">
-              {currentCameraZones.map((z) => {
-                const inZone = cameraDetections.filter(
-                  (d) => resolveBoxZone(d, currentCameraZones)?.id === z.id
-                );
-                const sortedInZone = [...inZone].sort((a, b) => {
-                  if (a.label === "Repairing" && b.label !== "Repairing") return -1;
-                  if (b.label === "Repairing" && a.label !== "Repairing") return 1;
-                  return b.confidence - a.confidence;
-                });
-                const primary = sortedInZone[0];
-                const badgeStyle = primary ? getLabelBadgeClasses(primary.label) : null;
-
-                return (
-                  <div
-                    key={z.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202024] border border-white/[0.06] text-xs"
+            {currentCameraZones.length === 0 ? (
+              <div className="flex items-center justify-between py-2 text-xs text-[#76767d]">
+                <span>Belum ada zona pada {currentCamera.name}</span>
+                {can("zones:edit") && (
+                  <Link
+                    href="/zona"
+                    className="text-[#f18f38] hover:underline font-medium"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <svg
-                        className="w-2 h-2 rounded-xs shrink-0"
-                        viewBox="0 0 10 10"
-                        aria-hidden="true"
-                      >
-                        <rect width="10" height="10" rx="2" fill={z.color} />
-                      </svg>
-                      <span className="text-[#ededed] truncate">
-                        {z.code} · {z.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center font-mono text-[11px] tabular-nums shrink-0 ml-2">
-                      {primary && badgeStyle ? (
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-medium flex items-center gap-1.5 border ${badgeStyle.badge}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${badgeStyle.dot}`} />
-                          {primary.label} {Math.round(primary.confidence * 100)}%
-                        </span>
-                      ) : (
-                        <span className="text-[#76767d]">Standby</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                    Atur zona
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.06]">
+                {currentCameraZones.map((z) => {
+                  const inZone = cameraDetections.filter(
+                    (d) => resolveBoxZone(d, currentCameraZones)?.id === z.id
+                  );
+                  const sortedInZone = [...inZone].sort((a, b) => {
+                    if (a.label === "Repairing" && b.label !== "Repairing") return -1;
+                    if (b.label === "Repairing" && a.label !== "Repairing") return 1;
+                    return b.confidence - a.confidence;
+                  });
+                  const primary = sortedInZone[0];
 
-          {/* Card 4: Log deteksi */}
-          <div className="rounded-xl bg-[#17171a] border border-white/[0.08] p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#ededed]">
-                Log deteksi
-              </span>
-              <span className="text-[#76767d] tabular-nums">
-                Terbaru
-              </span>
-            </div>
-            <div className="space-y-1.5 text-xs">
-              {displayedEvents.slice(0, 2).map((evt) => {
-                const badgeStyle = getLabelBadgeClasses(evt.label);
-                return (
-                  <div
-                    key={evt.id}
-                    className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-[#202024] text-[11px] font-mono tabular-nums border border-white/[0.06]"
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="text-[#76767d]">{evt.timestamp}</span>
-                      <span className="text-[#ededed] truncate">
-                        {evt.zoneLabel}
-                      </span>
-                    </div>
-                    <span
-                      className={`px-1.5 py-0.5 rounded font-medium shrink-0 border ${badgeStyle.badge}`}
+                  return (
+                    <div
+                      key={z.id}
+                      className="flex items-center justify-between py-2 first:pt-0.5 last:pb-0.5 text-xs"
                     >
-                      {evt.label}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-1 h-3.5 rounded-full shrink-0"
+                          style={{ backgroundColor: z.color }}
+                        />
+                        <span className="text-[#ededed] truncate">
+                          {z.code} · {z.name}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] tabular-nums shrink-0 ml-2">
+                        {primary ? (
+                          <span className={getLabelTextColor(primary.label)}>
+                            {primary.label} {Math.round(primary.confidence * 100)}%
+                          </span>
+                        ) : (
+                          <span className="text-[#52525b]">Standby</span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Section 4: Log deteksi */}
+          <section className="p-4 flex-1 min-h-0 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#76767d]">
+              <span className="font-medium">Log deteksi</span>
+              <Link
+                href="/laporan"
+                className="font-mono normal-case text-[#76767d] hover:text-[#ededed] transition-colors"
+              >
+                Riwayat →
+              </Link>
+            </div>
+            <div className="divide-y divide-white/[0.06] text-[11px] font-mono tabular-nums">
+              {displayedEvents.slice(0, 5).map((evt) => (
+                <div
+                  key={evt.id}
+                  className="flex items-center justify-between py-1.5 first:pt-0.5 gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[#76767d] shrink-0">
+                      {evt.timestamp}
+                    </span>
+                    <span className="text-[#a1a1a6] truncate">
+                      {evt.zoneLabel}
                     </span>
                   </div>
-                );
-              })}
+                  <span className={`shrink-0 font-medium ${getLabelTextColor(evt.label)}`}>
+                    {evt.label}
+                  </span>
+                </div>
+              ))}
             </div>
-          </div>
-        </div>
+          </section>
+        </aside>
       </div>
 
       {/* Bottom Status Bar */}

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  formatLocalDateKey,
+  getLocalDayBoundsUtc,
+  toLocalDateKeyFromUtc,
+  toLocalTimeStringFromUtc,
+} from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { hasMenuPermission } from "@/lib/rbac-shared";
-
-const VALID_SHIFTS = ["Shift 1", "Shift 2", "Shift 3"] as const;
 
 function isValidDateKey(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -26,18 +30,14 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const dateParam = searchParams.get("date")?.trim() || "latest";
-    const shiftParam = searchParams.get("shift")?.trim() || "Shift 1";
     const cameraIdParam = searchParams.get("cameraId")?.trim() || "all";
+    const parsedTz = Number.parseInt(searchParams.get("tzOffset") ?? "0", 10);
+    const tzOffset = Number.isFinite(parsedTz) ? parsedTz : 0;
+
     const parsedLimit = Number.parseInt(searchParams.get("limit") ?? "100", 10);
     const limit = Number.isFinite(parsedLimit)
       ? Math.min(500, Math.max(1, parsedLimit))
       : 100;
-
-    const shift = VALID_SHIFTS.includes(
-      shiftParam as (typeof VALID_SHIFTS)[number]
-    )
-      ? shiftParam
-      : "Shift 1";
 
     const [durationDates, latestEvents] = await Promise.all([
       prisma.shiftDuration.findMany({
@@ -53,13 +53,13 @@ export async function GET(request: NextRequest) {
     ]);
 
     const dateSet = new Set<string>();
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = toLocalDateKeyFromUtc(new Date(), tzOffset);
     dateSet.add(todayKey);
     for (const d of durationDates) {
       if (isValidDateKey(d.date)) dateSet.add(d.date);
     }
     for (const e of latestEvents) {
-      dateSet.add(e.timestamp.toISOString().slice(0, 10));
+      dateSet.add(toLocalDateKeyFromUtc(e.timestamp, tzOffset));
     }
     const availableDates = Array.from(dateSet).sort((a, b) =>
       b.localeCompare(a)
@@ -70,8 +70,9 @@ export async function GET(request: NextRequest) {
         ? "all"
         : dateParam === "latest"
         ? durationDates[0]?.date ??
-          latestEvents[0]?.timestamp.toISOString().slice(0, 10) ??
-          todayKey
+          (latestEvents[0]
+            ? toLocalDateKeyFromUtc(latestEvents[0].timestamp, tzOffset)
+            : todayKey)
         : isValidDateKey(dateParam)
         ? dateParam
         : todayKey;
@@ -79,9 +80,8 @@ export async function GET(request: NextRequest) {
     const cameraFilter =
       cameraIdParam && cameraIdParam !== "all" ? cameraIdParam : null;
 
-    // 1. Shift durations from ShiftDuration table
+    // 1. Daily zone durations from DB
     const durationWhere = {
-      shiftName: shift,
       ...(resolvedDate !== "all" ? { date: resolvedDate } : {}),
       ...(cameraFilter ? { zone: { camera: { code: cameraFilter } } } : {}),
     };
@@ -96,7 +96,6 @@ export async function GET(request: NextRequest) {
       orderBy: [{ date: "desc" }, { zone: { code: "asc" } }],
     });
 
-    // Aggregate per zone in case date="all"
     const durationMap = new Map<
       string,
       {
@@ -138,10 +137,8 @@ export async function GET(request: NextRequest) {
       eventWhere.camera = { code: cameraFilter };
     }
     if (resolvedDate !== "all") {
-      eventWhere.timestamp = {
-        gte: new Date(`${resolvedDate}T00:00:00.000Z`),
-        lte: new Date(`${resolvedDate}T23:59:59.999Z`),
-      };
+      const { start, end } = getLocalDayBoundsUtc(resolvedDate, tzOffset);
+      eventWhere.timestamp = { gte: start, lte: end };
     }
 
     const dbEvents = await prisma.detectionEvent.findMany({
@@ -153,6 +150,66 @@ export async function GET(request: NextRequest) {
       orderBy: { timestamp: "desc" },
       take: limit,
     });
+
+    // If no duration summary rows exist yet, derive zone breakdown from DetectionEvent
+    let durationSource: "daily_summary" | "events_derived" | "empty" =
+      durationMap.size > 0 ? "daily_summary" : "empty";
+
+    if (durationMap.size === 0 && dbEvents.length > 0) {
+      const derivedSeconds = new Map<
+        string,
+        {
+          zoneId: string;
+          zoneLabel: string;
+          zoneColor: string;
+          cameraId: string;
+          cameraName: string;
+          repairingSec: number;
+          notRepairingSec: number;
+        }
+      >();
+
+      for (const evt of dbEvents) {
+        const entry = derivedSeconds.get(evt.zoneId) ?? {
+          zoneId: evt.zoneId,
+          zoneLabel: `${evt.zone.code} • ${evt.zone.name}`,
+          zoneColor: evt.zone.color,
+          cameraId: evt.camera.code,
+          cameraName: evt.camera.name,
+          repairingSec: 0,
+          notRepairingSec: 0,
+        };
+        const weightSec =
+          typeof evt.durationSec === "number" && evt.durationSec > 0
+            ? evt.durationSec
+            : 10;
+        if (evt.label === "Repairing") {
+          entry.repairingSec += weightSec;
+        } else {
+          entry.notRepairingSec += weightSec;
+        }
+        derivedSeconds.set(evt.zoneId, entry);
+      }
+
+      for (const [zId, item] of derivedSeconds.entries()) {
+        durationMap.set(zId, {
+          zoneId: item.zoneId,
+          zoneLabel: item.zoneLabel,
+          zoneColor: item.zoneColor,
+          cameraId: item.cameraId,
+          cameraName: item.cameraName,
+          repairingMinutes:
+            item.repairingSec > 0
+              ? Math.max(1, Math.round(item.repairingSec / 60))
+              : 0,
+          notRepairingMinutes:
+            item.notRepairingSec > 0
+              ? Math.max(1, Math.round(item.notRepairingSec / 60))
+              : 0,
+        });
+      }
+      durationSource = "events_derived";
+    }
 
     const classBreakdown: Record<string, number> = {
       Repairing: 0,
@@ -169,16 +226,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       source: "neon-postgresql",
+      durationSource,
       date: resolvedDate,
-      shift,
       cameraId: cameraFilter ?? "all",
       availableDates,
-      shiftDurations: Array.from(durationMap.values()),
+      durations: Array.from(durationMap.values()),
       classBreakdown,
       events: dbEvents.map((e) => ({
         id: e.id,
-        timestamp: e.timestamp.toTimeString().slice(0, 8),
-        date: e.timestamp.toISOString().slice(0, 10),
+        timestamp: toLocalTimeStringFromUtc(e.timestamp, tzOffset),
+        date: toLocalDateKeyFromUtc(e.timestamp, tzOffset),
         cameraId: e.camera.code,
         cameraName: e.camera.name,
         zoneId: e.zone.id,
@@ -193,6 +250,112 @@ export async function GET(request: NextRequest) {
   } catch {
     return NextResponse.json(
       { ok: false, error: "Gagal mengambil data laporan dari database." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const guard = await requireAuth();
+  if (!guard.ok) return guard.response;
+
+  const canWrite =
+    hasMenuPermission(guard.permissions, "overview", "edit") ||
+    hasMenuPermission(guard.permissions, "laporan", "edit") ||
+    hasMenuPermission(guard.permissions, "cv_config", "edit");
+
+  if (!canWrite) {
+    return NextResponse.json(
+      { ok: false, code: "FORBIDDEN", error: "Akses ditolak." },
+      { status: 403 }
+    );
+  }
+
+  let body: {
+    zoneId?: string;
+    cameraId?: string;
+    date?: string;
+    repairingMinutes?: number;
+    notRepairingMinutes?: number;
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Payload JSON tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const repairingDelta =
+    typeof body.repairingMinutes === "number" &&
+    Number.isFinite(body.repairingMinutes)
+      ? Math.max(0, Math.min(60, Math.round(body.repairingMinutes)))
+      : 0;
+  const notRepairingDelta =
+    typeof body.notRepairingMinutes === "number" &&
+    Number.isFinite(body.notRepairingMinutes)
+      ? Math.max(0, Math.min(60, Math.round(body.notRepairingMinutes)))
+      : 0;
+
+  if (repairingDelta === 0 && notRepairingDelta === 0) {
+    return NextResponse.json(
+      { ok: false, error: "Minimal satu nilai menit harus lebih dari 0." },
+      { status: 400 }
+    );
+  }
+
+  const date =
+    body.date && isValidDateKey(body.date) ? body.date : formatLocalDateKey();
+
+  try {
+    let zone = body.zoneId
+      ? await prisma.zone.findFirst({
+          where: { OR: [{ id: body.zoneId }, { code: body.zoneId }] },
+        })
+      : null;
+
+    if (!zone && body.cameraId) {
+      zone = await prisma.zone.findFirst({
+        where: { camera: { code: body.cameraId } },
+      });
+    }
+
+    if (!zone) {
+      return NextResponse.json(
+        { ok: false, error: "Zona tidak ditemukan untuk pencatatan durasi." },
+        { status: 404 }
+      );
+    }
+
+    const saved = await prisma.shiftDuration.upsert({
+      where: {
+        zoneId_shiftName_date: {
+          zoneId: zone.id,
+          shiftName: "Harian",
+          date,
+        },
+      },
+      update: {
+        repairingMinutes: { increment: repairingDelta },
+        notRepairingMinutes: { increment: notRepairingDelta },
+      },
+      create: {
+        zoneId: zone.id,
+        shiftName: "Harian",
+        date,
+        repairingMinutes: repairingDelta,
+        notRepairingMinutes: notRepairingDelta,
+      },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      duration: saved,
+    });
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Gagal menyimpan durasi ke database." },
       { status: 500 }
     );
   }

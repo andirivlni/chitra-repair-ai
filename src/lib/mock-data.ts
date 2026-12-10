@@ -3,10 +3,8 @@ import type {
   CameraFeed,
   DetectionBox,
   DetectionEvent,
-  ShiftOption,
   WorkshopSettings,
   Zone,
-  ZoneDurationSummary,
 } from "@/types/workshop";
 
 export const DEFAULT_ZONES: Zone[] = [
@@ -163,78 +161,6 @@ export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
   ],
 };
 
-export const DEFAULT_DURATION_BY_SHIFT: Record<ShiftOption, ZoneDurationSummary[]> = {
-  "Shift 1": [
-    {
-      zoneId: "z1",
-      zoneLabel: "Z1 • Repair Bay A",
-      zoneColor: "#eab308",
-      repairingMinutes: 320, // 5j 20m
-      notRepairingMinutes: 80, // 1j 20m
-    },
-    {
-      zoneId: "z2",
-      zoneLabel: "Z2 • Repair Bay B",
-      zoneColor: "#9333ea",
-      repairingMinutes: 280, // 4j 40m
-      notRepairingMinutes: 140, // 2j 20m
-    },
-    {
-      zoneId: "z3",
-      zoneLabel: "Z3 • Support Area",
-      zoneColor: "#06b6d4",
-      repairingMinutes: 30, // 0j 30m
-      notRepairingMinutes: 390, // 6j 30m
-    },
-  ],
-  "Shift 2": [
-    {
-      zoneId: "z1",
-      zoneLabel: "Z1 • Repair Bay A",
-      zoneColor: "#eab308",
-      repairingMinutes: 295,
-      notRepairingMinutes: 105,
-    },
-    {
-      zoneId: "z2",
-      zoneLabel: "Z2 • Repair Bay B",
-      zoneColor: "#9333ea",
-      repairingMinutes: 250,
-      notRepairingMinutes: 150,
-    },
-    {
-      zoneId: "z3",
-      zoneLabel: "Z3 • Support Area",
-      zoneColor: "#06b6d4",
-      repairingMinutes: 45,
-      notRepairingMinutes: 345,
-    },
-  ],
-  "Shift 3": [
-    {
-      zoneId: "z1",
-      zoneLabel: "Z1 • Repair Bay A",
-      zoneColor: "#eab308",
-      repairingMinutes: 210,
-      notRepairingMinutes: 120,
-    },
-    {
-      zoneId: "z2",
-      zoneLabel: "Z2 • Repair Bay B",
-      zoneColor: "#9333ea",
-      repairingMinutes: 185,
-      notRepairingMinutes: 135,
-    },
-    {
-      zoneId: "z3",
-      zoneLabel: "Z3 • Support Area",
-      zoneColor: "#06b6d4",
-      repairingMinutes: 20,
-      notRepairingMinutes: 280,
-    },
-  ],
-};
-
 export const DEFAULT_EVENTS: DetectionEvent[] = [
   {
     id: "evt-1",
@@ -313,11 +239,6 @@ export const DEFAULT_SETTINGS: WorkshopSettings = {
   workshopName: "Workshop Repair",
   dataMode: "simulation",
   afiVisionWebhookSecret: "rayip-afi-vision-dev",
-  shiftSchedules: {
-    "Shift 1": "07:00 - 15:00",
-    "Shift 2": "15:00 - 23:00",
-    "Shift 3": "23:00 - 07:00",
-  },
 };
 
 export function formatDurationID(totalMinutes: number): string {

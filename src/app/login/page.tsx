@@ -14,12 +14,12 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { sanitizeNextPath } from "@/lib/rbac-shared";
+import { resolveAllowedNextPath, sanitizeNextPath } from "@/lib/rbac-shared";
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading: authLoading, refreshSession } = useAuth();
+  const { user, permissions, loading: authLoading, refreshSession } = useAuth();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
@@ -43,9 +43,10 @@ function LoginFormContent() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.replace(nextPath);
+      const target = resolveAllowedNextPath(nextPath, permissions, user.role);
+      router.replace(target);
     }
-  }, [authLoading, user, nextPath, router]);
+  }, [authLoading, user, permissions, nextPath, router]);
 
   useEffect(() => {
     if (!attemptsInfo?.locked || !attemptsInfo.lockedUntil) {
@@ -110,8 +111,11 @@ function LoginFormContent() {
         }
 
         setAttemptsInfo(null);
-        await refreshSession();
-        router.replace(nextPath);
+        const session = await refreshSession();
+        const target = session
+          ? resolveAllowedNextPath(nextPath, session.permissions, session.role)
+          : "/";
+        router.replace(target);
       } else {
         const res = await fetch("/api/auth/sign-up/email", {
           method: "POST",
@@ -171,7 +175,7 @@ function LoginFormContent() {
             Pemantauan Aktivitas Workshop Secara Real-Time
           </h1>
           <p className="text-sm text-[#a1a1a6] leading-relaxed">
-            Pantau kinerja mekanik, penggunaan bay perbaikan, dan ringkasan laporan tiap shift langsung dari kamera CCTV dalam satu konsol.
+            Pantau kinerja mekanik, penggunaan bay perbaikan, dan ringkasan laporan harian langsung dari kamera CCTV dalam satu konsol.
           </p>
         </div>
 

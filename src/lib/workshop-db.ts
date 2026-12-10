@@ -1,6 +1,11 @@
 import { DEFAULT_CAMERAS } from "@/lib/mock-data";
 import { prisma } from "@/lib/prisma";
 
+const LEGACY_CAMERA_LOCATIONS: Record<string, string> = {
+  "cctv-01": "Repair Workshop",
+  "cctv-02": "Bay C & Wash Area",
+};
+
 export async function ensureCamerasInDb() {
   const cams = await prisma.camera.findMany({
     orderBy: { code: "asc" },
@@ -21,14 +26,25 @@ export async function ensureCamerasInDb() {
         },
       });
       byCode.set(created.code, created);
-    } else if (
+      continue;
+    }
+
+    const patch: { streamUrl?: string; location?: string } = {};
+    if (
       existing.streamType === "simulation" &&
       !existing.streamUrl &&
       def.streamUrl
     ) {
+      patch.streamUrl = def.streamUrl;
+    }
+    if (existing.location === LEGACY_CAMERA_LOCATIONS[def.id]) {
+      patch.location = def.location;
+    }
+
+    if (Object.keys(patch).length > 0) {
       const updated = await prisma.camera.update({
         where: { id: existing.id },
-        data: { streamUrl: def.streamUrl },
+        data: patch,
       });
       byCode.set(updated.code, updated);
     }

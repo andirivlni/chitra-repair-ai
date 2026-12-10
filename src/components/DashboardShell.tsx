@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
-  Cpu,
   Eye,
   LayoutDashboard,
   Layers,
@@ -21,7 +20,11 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
-import { getRoleLabel, MenuKey } from "@/lib/rbac-shared";
+import {
+  getFirstAllowedRoute,
+  getRoleLabel,
+  MenuKey,
+} from "@/lib/rbac-shared";
 
 const NAV_ITEMS: Array<{
   href: string;
@@ -32,9 +35,8 @@ const NAV_ITEMS: Array<{
   { href: "/", label: "Overview", icon: LayoutDashboard, menuKey: "overview" },
   { href: "/live-cctv", label: "Live CCTV", icon: Video, menuKey: "live_cctv" },
   { href: "/zona", label: "Zona Workshop", icon: Layers, menuKey: "zona" },
-  { href: "/cv-config", label: "Vision Studio", icon: Eye, menuKey: "cv_config" },
+  { href: "/cv-config", label: "Vision & Model AI", icon: Eye, menuKey: "cv_config" },
   { href: "/laporan", label: "Laporan Aktivitas", icon: BarChart3, menuKey: "laporan" },
-  { href: "/model-ai", label: "Model AI", icon: Cpu, menuKey: "model_ai" },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings, menuKey: "pengaturan" },
   {
     href: "/user-management",
@@ -58,7 +60,15 @@ export function DashboardShell({
   tvFit?: boolean;
 }) {
   const pathname = usePathname();
-  const { user, role, loading: authLoading, canMenu, logout } = useAuth();
+  const router = useRouter();
+  const {
+    user,
+    role,
+    permissions,
+    loading: authLoading,
+    canMenu,
+    logout,
+  } = useAuth();
   const { settings } = useWorkshop();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -70,6 +80,19 @@ export function DashboardShell({
   const hasRouteAccess = currentItem
     ? canMenu(currentItem.menuKey, "view")
     : true;
+  const fallbackRoute = getFirstAllowedRoute(permissions, role);
+  const shouldRedirectToAllowed =
+    !authLoading &&
+    Boolean(user) &&
+    !hasRouteAccess &&
+    Boolean(fallbackRoute) &&
+    fallbackRoute !== pathname;
+
+  useEffect(() => {
+    if (shouldRedirectToAllowed && fallbackRoute) {
+      router.replace(fallbackRoute);
+    }
+  }, [shouldRedirectToAllowed, fallbackRoute, router]);
 
   return (
     <div
@@ -94,7 +117,7 @@ export function DashboardShell({
         <div>
           {/* RAYIP Brand Header */}
           <div className="h-14 px-4 bg-[#17181d] border-b border-white/[0.08] flex items-center justify-between">
-            <Link href="/" className="flex items-center">
+            <Link href={fallbackRoute ?? "/"} className="flex items-center">
               <img
                 src="/rayip-logo.png"
                 alt="RAYIP"
@@ -210,9 +233,11 @@ export function DashboardShell({
               : "p-4 lg:p-6 max-w-[1440px]"
           }`}
         >
-          {authLoading ? (
+          {authLoading || !user || shouldRedirectToAllowed ? (
             <div className="rounded-xl bg-white border border-black/[0.08] p-8 text-center text-xs text-[#737373]">
-              Memuat sesi...
+              {shouldRedirectToAllowed
+                ? "Mengalihkan ke halaman yang sesuai dengan akses Anda..."
+                : "Memuat sesi..."}
             </div>
           ) : !hasRouteAccess ? (
             <div className="max-w-md mx-auto mt-10 rounded-xl bg-white border border-black/[0.08] p-6 text-center space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
@@ -224,18 +249,20 @@ export function DashboardShell({
                   Akses dibatasi
                 </h2>
                 <p className="text-xs text-[#525252]">
-                  Role <span className="font-medium text-[#171717]">{getRoleLabel(role)}</span> belum memiliki izin untuk halaman {currentNav}.
+                  Role <span className="font-medium text-[#171717]">{getRoleLabel(role)}</span> belum memiliki izin untuk mengakses halaman mana pun. Hubungi Admin untuk mengatur izin menu.
                 </p>
               </div>
-              <div className="pt-1 flex items-center justify-center">
-                <Link
-                  href="/"
-                  className="inline-flex h-8 items-center gap-1.5 px-3.5 rounded-lg bg-[#171717] hover:bg-[#2a2a2e] text-white text-xs font-medium transition-colors duration-150"
-                >
-                  <Shield className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>Kembali ke Overview</span>
-                </Link>
-              </div>
+              {fallbackRoute && (
+                <div className="pt-1 flex items-center justify-center">
+                  <Link
+                    href={fallbackRoute}
+                    className="inline-flex h-8 items-center gap-1.5 px-3.5 rounded-lg bg-[#171717] hover:bg-[#2a2a2e] text-white text-xs font-medium transition-colors duration-150"
+                  >
+                    <Shield className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Buka Halaman Tersedia</span>
+                  </Link>
+                </div>
+              )}
             </div>
           ) : (
             children

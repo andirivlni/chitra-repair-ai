@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
       { menu: "overview", action: "view" },
       { menu: "live_cctv", action: "view" },
       { menu: "laporan", action: "view" },
-      { menu: "model_ai", action: "view" },
+      { menu: "cv_config", action: "view" },
     ],
   });
   if (!guard.ok) return guard.response;
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     secretEnvVars: EVENTS_SECRET_ENVS,
     headerNames: EVENTS_SECRET_HEADERS,
     sessionPermissions: [
-      { menu: "model_ai", action: "edit" },
+      { menu: "overview", action: "edit" },
       { menu: "cv_config", action: "edit" },
     ],
   });

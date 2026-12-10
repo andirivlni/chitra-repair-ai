@@ -68,11 +68,10 @@ export async function GET() {
   if (!guard.ok) return guard.response;
 
   const canView =
-    hasMenuPermission(guard.permissions, "model_ai", "view") ||
+    hasMenuPermission(guard.permissions, "cv_config", "view") ||
     hasMenuPermission(guard.permissions, "overview", "view") ||
     hasMenuPermission(guard.permissions, "live_cctv", "view") ||
-    hasMenuPermission(guard.permissions, "zona", "view") ||
-    hasMenuPermission(guard.permissions, "cv_config", "view");
+    hasMenuPermission(guard.permissions, "zona", "view");
   if (!canView) {
     return NextResponse.json(
       { ok: false, code: "FORBIDDEN", error: "Akses ditolak." },
@@ -97,7 +96,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const guard = await requireAuth(undefined, { menu: "model_ai", action: "edit" });
+  const guard = await requireAuth(undefined, { menu: "cv_config", action: "edit" });
   if (!guard.ok) return guard.response;
 
   try {
@@ -183,9 +182,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const canManageModels = hasMenuPermission(guard.permissions, "model_ai", "edit");
-  const canAdjustThreshold =
-    canManageModels || hasMenuPermission(guard.permissions, "cv_config", "edit");
+  const canManageModels = hasMenuPermission(guard.permissions, "cv_config", "edit");
 
   if (body.active !== undefined && !canManageModels) {
     return NextResponse.json(
@@ -194,7 +191,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  if (!canAdjustThreshold) {
+  if (!canManageModels) {
     return NextResponse.json(
       { ok: false, code: "FORBIDDEN", error: "Akses ditolak." },
       { status: 403 }
@@ -254,7 +251,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const guard = await requireAuth(undefined, { menu: "model_ai", action: "delete" });
+  const guard = await requireAuth(undefined, { menu: "cv_config", action: "delete" });
   if (!guard.ok) return guard.response;
 
   const id = new URL(request.url).searchParams.get("id");

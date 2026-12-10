@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   BarChart3,
@@ -15,7 +16,6 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkshop } from "@/context/WorkshopContext";
 import { formatDurationID } from "@/lib/mock-data";
-import { ShiftOption } from "@/types/workshop";
 
 interface ReportDurationRow {
   zoneId: string;
@@ -52,18 +52,15 @@ const CLASS_META: Array<{ key: string; label: string; color: string }> = [
 
 export default function LaporanPage() {
   const { can } = useAuth();
-  const {
-    cameras,
-    selectedShift,
-    setSelectedShift,
-    selectedDate,
-    setSelectedDate,
-  } = useWorkshop();
+  const { cameras, selectedDate, setSelectedDate } = useWorkshop();
 
-  const [dateFilter, setDateFilter] = useState<string>("latest");
+  const [dateFilter, setDateFilter] = useState<string>(selectedDate);
   const [cameraFilter, setCameraFilter] = useState<string>("all");
   const [availableDates, setAvailableDates] = useState<string[]>([]);
-  const [shiftDurations, setShiftDurations] = useState<ReportDurationRow[]>([]);
+  const [durations, setDurations] = useState<ReportDurationRow[]>([]);
+  const [durationSource, setDurationSource] = useState<
+    "daily_summary" | "events_derived" | "empty"
+  >("empty");
   const [events, setEvents] = useState<ReportEventRow[]>([]);
   const [classBreakdown, setClassBreakdown] = useState<Record<string, number>>(
     {}
@@ -72,14 +69,14 @@ export default function LaporanPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadReports = useCallback(
-    async (targetDate: string, shift: ShiftOption, cameraId: string) => {
+    async (targetDate: string, cameraId: string) => {
       setLoading(true);
       setErrorMsg(null);
       try {
         const params = new URLSearchParams({
           date: targetDate,
-          shift,
           cameraId,
+          tzOffset: String(new Date().getTimezoneOffset()),
           limit: "200",
         });
         const res = await fetch(`/api/reports?${params.toString()}`, {
@@ -98,9 +95,8 @@ export default function LaporanPage() {
           setDateFilter(data.date);
           setSelectedDate(data.date);
         }
-        setShiftDurations(
-          Array.isArray(data.shiftDurations) ? data.shiftDurations : []
-        );
+        setDurations(Array.isArray(data.durations) ? data.durations : []);
+        setDurationSource(data.durationSource ?? "empty");
         setEvents(Array.isArray(data.events) ? data.events : []);
         setClassBreakdown(data.classBreakdown ?? {});
       } catch {
@@ -116,13 +112,13 @@ export default function LaporanPage() {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) {
-        loadReports(dateFilter, selectedShift, cameraFilter);
+        loadReports(dateFilter, cameraFilter);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [dateFilter, selectedShift, cameraFilter, loadReports]);
+  }, [dateFilter, cameraFilter, loadReports]);
 
   const totalEventCount = useMemo(
     () =>
@@ -139,16 +135,16 @@ export default function LaporanPage() {
 
   const handleExportCsv = () => {
     const lines: string[] = [];
-    if (shiftDurations.length > 0) {
+    if (durations.length > 0) {
       lines.push(
-        "Zona,Kamera,Shift,Tanggal,Repairing (Menit),Not Repairing (Menit),Rasio (%)"
+        "Zona,Kamera,Tanggal,Repairing (Menit),Not Repairing (Menit),Rasio (%)"
       );
-      for (const r of shiftDurations) {
+      for (const r of durations) {
         const total = r.repairingMinutes + r.notRepairingMinutes;
         const ratio =
           total > 0 ? Math.round((r.repairingMinutes / total) * 100) : 0;
         lines.push(
-          `"${r.zoneLabel}","${r.cameraName}","${selectedShift}","${activeDateLabel}",${r.repairingMinutes},${r.notRepairingMinutes},${ratio}`
+          `"${r.zoneLabel}","${r.cameraName}","${activeDateLabel}",${r.repairingMinutes},${r.notRepairingMinutes},${ratio}`
         );
       }
     } else {
@@ -166,7 +162,7 @@ export default function LaporanPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `laporan-repair-${activeDateLabel.replace(/\s+/g, "-").toLowerCase()}-${selectedShift.replace(/\s+/g, "-").toLowerCase()}.csv`;
+    a.download = `laporan-repair-${activeDateLabel.replace(/\s+/g, "-").toLowerCase()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -179,18 +175,16 @@ export default function LaporanPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-medium text-[#171717] tracking-[-0.01em] tabular-nums">
-                Laporan Aktivitas & Durasi · {selectedShift} ({activeDateLabel})
+                Laporan Aktivitas & Durasi ({activeDateLabel})
               </h2>
               <p className="text-xs text-[#737373] mt-0.5">
-                Data durasi shift dan riwayat deteksi langsung dari Neon PostgreSQL
+                Ringkasan durasi harian dan riwayat deteksi langsung dari Neon PostgreSQL
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  loadReports(dateFilter, selectedShift, cameraFilter)
-                }
+                onClick={() => loadReports(dateFilter, cameraFilter)}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-black/[0.08] bg-white text-[#525252] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer disabled:opacity-50"
               >
@@ -204,7 +198,7 @@ export default function LaporanPage() {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  disabled={shiftDurations.length === 0 && events.length === 0}
+                  disabled={durations.length === 0 && events.length === 0}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -243,22 +237,6 @@ export default function LaporanPage() {
             </label>
 
             <label className="inline-flex items-center gap-1.5 text-[#525252]">
-              <Clock className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.5} />
-              <span>Shift:</span>
-              <select
-                value={selectedShift}
-                onChange={(e) =>
-                  setSelectedShift(e.target.value as ShiftOption)
-                }
-                className="h-8 px-2.5 rounded-md border border-black/[0.10] bg-white text-[#171717] outline-none focus:border-[#f18f38] cursor-pointer"
-              >
-                <option value="Shift 1">Shift 1</option>
-                <option value="Shift 2">Shift 2</option>
-                <option value="Shift 3">Shift 3</option>
-              </select>
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 text-[#525252]">
               <Camera className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.5} />
               <span>Kamera:</span>
               <select
@@ -283,26 +261,46 @@ export default function LaporanPage() {
           </div>
         )}
 
-        {/* Shift Duration Breakdown */}
+        {/* Zone Duration Breakdown */}
         <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
-            <BarChart3 className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
-            <span>Proporsi durasi per zona (ShiftDuration)</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
+              <BarChart3 className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+              <span>Proporsi durasi per zona</span>
+            </div>
+            {durationSource === "events_derived" && (
+              <span className="text-[11px] font-mono text-[#737373]">
+                Estimasi dari DetectionEvent
+              </span>
+            )}
+            {durationSource === "daily_summary" && (
+              <span className="text-[11px] font-mono text-[#737373]">
+                Rekap Harian
+              </span>
+            )}
           </div>
 
           {loading ? (
             <div className="py-6 text-center text-xs text-[#737373]">
-              Memuat data durasi shift...
+              Memuat data durasi...
             </div>
-          ) : shiftDurations.length === 0 ? (
-            <div className="rounded-md bg-[#fafafa] border border-black/[0.06] px-4 py-5 text-center text-xs text-[#737373]">
-              Belum ada catatan rekap <code className="font-mono">ShiftDuration</code> untuk{" "}
-              <span className="font-medium text-[#171717]">{selectedShift}</span> pada filter{" "}
-              <span className="font-medium text-[#171717]">{activeDateLabel}</span>.
+          ) : durations.length === 0 ? (
+            <div className="rounded-md bg-[#fafafa] border border-black/[0.06] px-4 py-5 text-center text-xs text-[#737373] space-y-2">
+              <p>
+                Belum ada aktivitas tercatat pada{" "}
+                <span className="font-medium text-[#171717]">{activeDateLabel}</span>.
+                Buka halaman Overview terlebih dahulu agar deteksi mulai tersimpan otomatis ke database.
+              </p>
+              <Link
+                href="/"
+                className="inline-flex items-center h-7 px-3 rounded-md bg-[#171717] text-white text-xs font-medium hover:bg-[#262626] transition-colors"
+              >
+                Buka Overview Monitor →
+              </Link>
             </div>
           ) : (
             <div className="space-y-4">
-              {shiftDurations.map((row) => {
+              {durations.map((row) => {
                 const total = row.repairingMinutes + row.notRepairingMinutes;
                 const repairPct =
                   total > 0
@@ -354,8 +352,7 @@ export default function LaporanPage() {
           <div className="flex items-center gap-1.5 text-xs text-[#737373] pt-1">
             <Info className="w-3.5 h-3.5 text-[#737373] shrink-0" strokeWidth={1.5} />
             <span>
-              Menampilkan data real dari tabel <code className="font-mono">ShiftDuration</code> &{" "}
-              <code className="font-mono">DetectionEvent</code> di Neon PostgreSQL
+              Menampilkan data real dari database Neon PostgreSQL
             </span>
           </div>
         </div>
@@ -372,7 +369,7 @@ export default function LaporanPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.08] border border-black/[0.08] rounded-md overflow-hidden bg-[#fafafa] text-xs">
             {CLASS_META.map((cls) => {
               const count = classBreakdown[cls.key] ?? 0;
               const pct =
@@ -380,13 +377,10 @@ export default function LaporanPage() {
                   ? Math.round((count / totalEventCount) * 100)
                   : 0;
               return (
-                <div
-                  key={cls.key}
-                  className="p-2.5 rounded-lg bg-[#fafafa] border border-black/[0.06] space-y-1"
-                >
+                <div key={cls.key} className="px-3 py-2.5 space-y-1">
                   <div className="flex items-center gap-1.5 text-[#525252]">
                     <span
-                      className="w-2 h-2 rounded-xs shrink-0"
+                      className="w-1.5 h-1.5 rounded-xs shrink-0"
                       style={{ backgroundColor: cls.color }}
                     />
                     <span className="truncate">{cls.label}</span>

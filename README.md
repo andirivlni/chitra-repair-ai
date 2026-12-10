@@ -5,7 +5,7 @@ Dashboard pemantauan aktivitas workshop repair berbasis Computer Vision (`Next.j
 ## Arsitektur Utama
 
 - **Frontend & API (`src/`)**: Next.js 16 App Router, Tailwind CSS v4, Better Auth (email/password + lockout 3x gagal login + persetujuan admin), RBAC berbasis database (`RbacRole`).
-- **Database (`prisma/schema.prisma`)**: PostgreSQL (Neon) melalui Prisma (`User`, `Session`, `Camera`, `Zone`, `DetectionEvent`, `ShiftDuration`, `AIModelConfig`, `MobileTelemetry`, `LoginAttempt`, `RbacRole`).
+- **Database (`prisma/schema.prisma`)**: PostgreSQL (Neon) melalui Prisma (`User`, `Session`, `Camera`, `Zone`, `DetectionEvent`, `AIModelConfig`, `MobileTelemetry`, `LoginAttempt`, `RbacRole`).
 - **Inference Engine (`cv-engine/`)**: Backend FastAPI untuk deteksi YOLO (`.pt`, `.onnx`, `.tflite`) dan filter OpenCV (`/api/v1/cv/detect`, `/api/v1/cv/filter`), dihubungkan melalui proxy `/api/cv-engine`.
 - **Ekstraksi Track Offline (`scripts/extract_cctv_tracks.py`)**: Utilitas Python untuk mengekstrak timeline deteksi `mod2.pt` + ByteTrack dari video CCTV ke JSON di `public/`.
 
@@ -25,7 +25,7 @@ Dashboard pemantauan aktivitas workshop repair berbasis Computer Vision (`Next.j
    npx prisma generate
    npx prisma db push
    ```
-   Untuk mengisi data awal kamera, zona, shift, dan model ke database:
+   Untuk mengisi data awal kamera, zona, dan model ke database:
    ```bash
    npx tsx prisma/seed.ts
    ```
@@ -59,7 +59,7 @@ python main.py
 - `GET /api/zones`, `POST /api/zones` — baca/simpan polygon zona workshop ke PostgreSQL.
 - `GET /api/cameras`, `PATCH /api/cameras` — daftar kamera workshop & status `online`/`offline`.
 - `GET /api/models`, `POST /api/models`, `PATCH /api/models`, `DELETE /api/models` — manajemen model AI dan confidence threshold di PostgreSQL.
-- `GET /api/reports` — rekap `ShiftDuration`, distribusi kelas `DetectionEvent`, dan log riwayat dengan filter tanggal, shift, dan kamera.
+- `GET /api/reports` — rekap durasi harian, distribusi kelas `DetectionEvent`, dan log riwayat dengan filter tanggal dan kamera.
 - `GET /api/events`, `POST /api/events` — webhook event deteksi Afi Vision (memerlukan sesi login terotorisasi atau header secret `X-Webhook-Secret` / `X-API-Key` / `Bearer`).
 - `GET /api/mobile-telemetry`, `POST /api/mobile-telemetry` — streaming telemetri deteksi dari perangkat mobile (memerlukan sesi login terotorisasi atau header secret `X-Telemetry-Key` / `X-Webhook-Secret` / `X-API-Key` / `Bearer`).
 - `GET /api/cv-engine`, `POST /api/cv-engine` — proxy aman ke `cv-engine` FastAPI untuk health check, deteksi YOLO, dan filter OpenCV.

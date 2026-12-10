@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   countActivePermissions,
+  createEmptyPermissionMap,
   getDefaultPermissionsForRole,
+  getFirstAllowedRoute,
   getRoleLabel,
   hasMenuPermission,
   hasPermission,
   normalizeRole,
   parsePermissionMap,
+  resolveAllowedNextPath,
   sanitizeNextPath,
 } from "../src/lib/rbac-shared.ts";
 
@@ -17,7 +20,7 @@ describe("rbac-shared", () => {
     assert.equal(normalizeRole(""), "viewer");
     assert.equal(normalizeRole(null), "viewer");
     assert.equal(getRoleLabel("supervisor"), "Supervisor");
-    assert.equal(getRoleLabel("shift-lead"), "SHIFT LEAD");
+    assert.equal(getRoleLabel("bay-lead"), "BAY LEAD");
   });
 
   it("enforces permission hierarchy in parsePermissionMap", () => {
@@ -81,5 +84,34 @@ describe("rbac-shared", () => {
     assert.equal(sanitizeNextPath("//evil.example"), "/");
     assert.equal(sanitizeNextPath("/unknown-route"), "/");
     assert.equal(sanitizeNextPath(null), "/");
+  });
+
+  it("redirects nextPath away from forbidden routes based on role permissions", () => {
+    const viewerPerms = getDefaultPermissionsForRole("viewer");
+    const adminPerms = getDefaultPermissionsForRole("admin");
+
+    assert.equal(
+      resolveAllowedNextPath("/user-management", viewerPerms, "viewer"),
+      "/"
+    );
+    assert.equal(
+      resolveAllowedNextPath("/laporan", viewerPerms, "viewer"),
+      "/laporan"
+    );
+    assert.equal(
+      resolveAllowedNextPath("/user-management", adminPerms, "admin"),
+      "/user-management"
+    );
+
+    const reportOnlyPerms = createEmptyPermissionMap();
+    reportOnlyPerms.laporan.view = true;
+    assert.equal(getFirstAllowedRoute(reportOnlyPerms, "custom"), "/laporan");
+    assert.equal(
+      resolveAllowedNextPath("/", reportOnlyPerms, "custom"),
+      "/laporan"
+    );
+
+    const noAccessPerms = createEmptyPermissionMap();
+    assert.equal(getFirstAllowedRoute(noAccessPerms, "custom"), null);
   });
 });
