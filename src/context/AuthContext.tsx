@@ -66,13 +66,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           credentials: "include",
           cache: "no-store",
         });
+        lastSyncedAtRef.current = Date.now();
         if (!res.ok) {
           setUser(null);
           setPermissions(null);
           return null;
         }
         const data = await res.json();
-        lastSyncedAtRef.current = Date.now();
         if (data && data.authenticated && data.user) {
           loggingOutRef.current = false;
           const nextRole = normalizeRole(data.user.role);

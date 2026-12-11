@@ -1,16 +1,19 @@
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   DEFAULT_ROLE_DEFINITIONS,
   getDefaultPermissionsForRole,
+  getFirstAllowedRoute,
   hasMenuPermission,
   MenuAction,
   MenuKey,
   normalizeRole,
   parsePermissionMap,
   RolePermissionMap,
+  sanitizeNextPath,
   UserRole,
 } from "@/lib/rbac-shared";
 
@@ -160,4 +163,28 @@ export async function requireAuth(
     ...current,
     permissions,
   };
+}
+
+export async function requirePageAccess(
+  menuKey: MenuKey,
+  currentPath: string
+): Promise<{ allowed: true } | { allowed: false; role: string }> {
+  const current = await getServerAuthSession();
+  if (!current) {
+    const safePath = sanitizeNextPath(currentPath);
+    const nextParam =
+      safePath !== "/" ? `?next=${encodeURIComponent(safePath)}` : "";
+    redirect(`/login${nextParam}`);
+  }
+
+  const permissions = await getRolePermissionsFromDb(current.role);
+  if (!hasMenuPermission(permissions, menuKey, "view")) {
+    const fallback = getFirstAllowedRoute(permissions, current.role);
+    if (fallback && fallback !== currentPath) {
+      redirect(fallback);
+    }
+    return { allowed: false, role: current.role };
+  }
+
+  return { allowed: true };
 }

@@ -10,11 +10,13 @@ import React, {
   useState,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { formatLocalDateKey } from "@/lib/date-utils";
+import {
+  formatLocalDateKey,
+  formatLocalTimeString,
+  getBrowserTzOffsetMinutes,
+} from "@/lib/date-utils";
 import {
   DEFAULT_CAMERAS,
-  DEFAULT_DETECTIONS_BY_CAMERA,
-  DEFAULT_EVENTS,
   DEFAULT_MODELS,
   DEFAULT_SETTINGS,
   DEFAULT_ZONES,
@@ -29,6 +31,7 @@ import {
 } from "@/types/workshop";
 
 interface WorkshopContextValue {
+  isLoading: boolean;
   zones: Zone[];
   setZones: React.Dispatch<React.SetStateAction<Zone[]>>;
   saveZones: (nextZones: Zone[]) => Promise<boolean>;
@@ -68,14 +71,18 @@ interface WorkshopContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteModel: (id: string) => Promise<{ ok: boolean; error?: string }>;
   settings: WorkshopSettings;
+  settingsSyncStatus: "idle" | "saving" | "saved" | "error";
   updateSettings: (partial: Partial<WorkshopSettings>) => void;
+  saveSettings: (
+    partial?: Partial<WorkshopSettings>
+  ) => Promise<{ ok: boolean; error?: string }>;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
   selectedCameraId: string;
   setSelectedCameraId: (id: string) => void;
   isLive: boolean;
   setIsLive: (live: boolean) => void;
-  resetDemoData: () => void;
+  resetDemoData: () => Promise<void>;
 }
 
 const WorkshopContext = createContext<WorkshopContextValue | null>(null);
@@ -86,19 +93,9 @@ const STORAGE_KEYS = {
   settings: "chitra_repair_settings_v1",
 };
 
-function readStored<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 export function WorkshopProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [zones, setZones] = useState<Zone[]>(DEFAULT_ZONES);
   const [zonesSyncStatus, setZonesSyncStatus] = useState<
     "idle" | "saving" | "saved" | "error"
@@ -107,24 +104,27 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
   const [cameras, setCameras] = useState<CameraFeed[]>(DEFAULT_CAMERAS);
   const [detectionsByCamera, setDetectionsByCamera] = useState<
     Record<string, DetectionBox[]>
-  >(DEFAULT_DETECTIONS_BY_CAMERA);
-  const [events, setEvents] = useState<DetectionEvent[]>(DEFAULT_EVENTS);
+  >({});
+  const [events, setEvents] = useState<DetectionEvent[]>([]);
   const [models, setModels] = useState<AIModelConfig[]>(DEFAULT_MODELS);
   const [modelsSyncError, setModelsSyncError] = useState<string | null>(null);
   const [settings, setSettings] = useState<WorkshopSettings>(DEFAULT_SETTINGS);
+  const [settingsSyncStatus, setSettingsSyncStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
 
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatLocalDateKey()
   );
   const [selectedCameraId, setSelectedCameraId] = useState<string>("cctv-01");
   const [isLive, setIsLive] = useState<boolean>(true);
-  const [hydrated, setHydrated] = useState(false);
 
   const thresholdSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
   const detectionsRef = useRef(detectionsByCamera);
   const zonesRef = useRef(zones);
+  const settingsRef = useRef(settings);
 
   useEffect(() => {
     detectionsRef.current = detectionsByCamera;
@@ -134,45 +134,14 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     zonesRef.current = zones;
   }, [zones]);
 
-  // Hydrate cached settings/fallback state asynchronously after mount to avoid hydration mismatch
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (cancelled) return;
-      const rawStoredZones = readStored<Zone[]>(STORAGE_KEYS.zones, DEFAULT_ZONES);
-      const storedZones = rawStoredZones.filter((z) => z.cameraId !== "cctv-03");
-      const hasCctv2Zones = storedZones.some((z) => z.cameraId === "cctv-02");
-      if (!hasCctv2Zones) {
-        setZones([
-          ...storedZones,
-          ...DEFAULT_ZONES.filter((z) => z.cameraId === "cctv-02"),
-        ]);
-      } else {
-        setZones(storedZones);
-      }
-
-      const storedModels = readStored<AIModelConfig[]>(
-        STORAGE_KEYS.models,
-        DEFAULT_MODELS
-      );
-      setModels(
-        storedModels.map((m) =>
-          m.id === "model-mod2" && m.confidenceThreshold > 0.45
-            ? { ...m, confidenceThreshold: 0.35 }
-            : m
-        )
-      );
-      setSettings(readStored(STORAGE_KEYS.settings, DEFAULT_SETTINGS));
-      setHydrated(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    settingsRef.current = settings;
+  }, [settings]);
 
   const refreshEvents = useCallback(async () => {
     try {
-      const res = await fetch("/api/events?limit=30", {
+      const tzOffset = getBrowserTzOffsetMinutes();
+      const res = await fetch(`/api/events?limit=30&tzOffset=${tzOffset}`, {
         cache: "no-store",
         credentials: "include",
       });
@@ -186,13 +155,26 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Load authoritative zones, models, cameras, and recent events from Neon PostgreSQL once authenticated
+  // Load authoritative zones, models, cameras, settings, and recent events from Neon PostgreSQL once authenticated
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      Promise.resolve().then(() => setIsLoading(false));
+      return;
+    }
+
     let cancelled = false;
     const revAtStart = zonesRevisionRef.current;
+    const tzOffset = getBrowserTzOffsetMinutes();
 
-    fetch("/api/zones", { cache: "no-store", credentials: "include" })
+    Promise.resolve().then(() => {
+      if (!cancelled) setIsLoading(true);
+    });
+
+    const pZones = fetch("/api/zones", {
+      cache: "no-store",
+      credentials: "include",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (
@@ -209,7 +191,10 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
-    fetch("/api/models", { cache: "no-store", credentials: "include" })
+    const pModels = fetch("/api/models", {
+      cache: "no-store",
+      credentials: "include",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (
@@ -224,7 +209,10 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
-    fetch("/api/cameras", { cache: "no-store", credentials: "include" })
+    const pCameras = fetch("/api/cameras", {
+      cache: "no-store",
+      credentials: "include",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (
@@ -239,7 +227,31 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
-    fetch("/api/events?limit=30", { cache: "no-store", credentials: "include" })
+    const pSettings = fetch("/api/settings", {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok || !data.settings) {
+          return;
+        }
+        setSettings((prev) => ({
+          ...prev,
+          companyName: data.settings.companyName ?? prev.companyName,
+          workshopName: data.settings.workshopName ?? prev.workshopName,
+          dataMode:
+            data.settings.dataMode === "afi_vision"
+              ? "afi_vision"
+              : "simulation",
+        }));
+      })
+      .catch(() => {});
+
+    const pEvents = fetch(`/api/events?limit=30&tzOffset=${tzOffset}`, {
+      cache: "no-store",
+      credentials: "include",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data?.ok || !Array.isArray(data.events)) {
@@ -249,10 +261,18 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
+    Promise.allSettled([pZones, pModels, pCameras, pSettings, pEvents]).finally(
+      () => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    );
+
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authLoading]);
 
   // Poll real DB detection events when Afi Vision Live API mode is active
   useEffect(() => {
@@ -323,21 +343,6 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  useEffect(() => {
-    if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEYS.zones, JSON.stringify(zones));
-  }, [zones, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEYS.models, JSON.stringify(models));
-  }, [models, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
-  }, [settings, hydrated]);
-
   const activeModel = useMemo(
     () => models.find((m) => m.active) ?? models[0],
     [models]
@@ -355,7 +360,9 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        setModelsSyncError(data?.error ?? "Gagal mengaktifkan model di database.");
+        setModelsSyncError(
+          data?.error ?? "Gagal mengaktifkan model di database."
+        );
         return false;
       }
       if (Array.isArray(data.models)) {
@@ -463,8 +470,57 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateSettings = useCallback((partial: Partial<WorkshopSettings>) => {
+    setSettingsSyncStatus("idle");
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
+
+  const saveSettings = useCallback(
+    async (
+      partial?: Partial<WorkshopSettings>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const next = { ...settingsRef.current, ...partial };
+      setSettings(next);
+      setSettingsSyncStatus("saving");
+      try {
+        const res = await fetch("/api/settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyName: next.companyName,
+            workshopName: next.workshopName,
+            dataMode: next.dataMode,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok || !data.settings) {
+          setSettingsSyncStatus("error");
+          return {
+            ok: false,
+            error: data?.error ?? "Gagal menyimpan pengaturan ke PostgreSQL.",
+          };
+        }
+        setSettings((prev) => ({
+          ...prev,
+          companyName: data.settings.companyName ?? prev.companyName,
+          workshopName: data.settings.workshopName ?? prev.workshopName,
+          dataMode:
+            data.settings.dataMode === "afi_vision"
+              ? "afi_vision"
+              : "simulation",
+        }));
+        setSettingsSyncStatus("saved");
+        return { ok: true };
+      } catch {
+        setSettingsSyncStatus("error");
+        return {
+          ok: false,
+          error: "Gagal terhubung ke server saat menyimpan pengaturan.",
+        };
+      }
+    },
+    []
+  );
 
   const addEvent = useCallback((event: Omit<DetectionEvent, "id">) => {
     setEvents((prev) => [
@@ -486,11 +542,12 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
       durationSec?: number;
     }): Promise<DetectionEvent | null> => {
       try {
-        const res = await fetch("/api/events", {
+        const tzOffset = getBrowserTzOffsetMinutes();
+        const res = await fetch(`/api/events?tzOffset=${tzOffset}`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, tzOffset }),
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data?.ok || !data?.event) {
@@ -499,7 +556,10 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         const created: DetectionEvent = {
           id: data.event.id,
           timestamp: data.event.timestamp,
+          timestampIso: data.event.timestampIso,
+          date: data.event.date,
           cameraId: data.event.cameraId,
+          cameraName: data.event.cameraName,
           zoneId: data.event.zoneId,
           zoneLabel: data.event.zoneLabel,
           zoneColor: data.event.zoneColor,
@@ -565,7 +625,6 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
-      // Occasionally append a simulated detection log
       if (Math.random() > 0.55) {
         const camBoxes = detectionsRef.current["cctv-01"] ?? [];
         if (camBoxes.length > 0) {
@@ -574,9 +633,8 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
             (z) => z.id === picked.zoneId
           );
           if (matchedZone) {
-            const nowStr = new Date().toTimeString().slice(0, 8);
             addEvent({
-              timestamp: nowStr,
+              timestamp: formatLocalTimeString(),
               zoneId: matchedZone.id,
               zoneLabel: `${matchedZone.code} • ${matchedZone.name}`,
               zoneColor: matchedZone.color,
@@ -592,23 +650,23 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [isLive, settings.dataMode, addEvent]);
 
-  const resetDemoData = useCallback(() => {
+  const resetDemoData = useCallback(async () => {
     setZones(DEFAULT_ZONES);
     setCameras(DEFAULT_CAMERAS);
-    setDetectionsByCamera(DEFAULT_DETECTIONS_BY_CAMERA);
-    setEvents(DEFAULT_EVENTS);
-    setModels(DEFAULT_MODELS);
+    setDetectionsByCamera({});
     setSettings(DEFAULT_SETTINGS);
     if (typeof window !== "undefined") {
       Object.values(STORAGE_KEYS).forEach((k) =>
         window.localStorage.removeItem(k)
       );
     }
-  }, []);
+    await saveSettings(DEFAULT_SETTINGS);
+  }, [saveSettings]);
 
   return (
     <WorkshopContext.Provider
       value={{
+        isLoading,
         zones,
         setZones: setZonesTracked,
         saveZones,
@@ -630,7 +688,9 @@ export function WorkshopProvider({ children }: { children: React.ReactNode }) {
         addModel,
         deleteModel,
         settings,
+        settingsSyncStatus,
         updateSettings,
+        saveSettings,
         selectedDate,
         setSelectedDate,
         selectedCameraId,

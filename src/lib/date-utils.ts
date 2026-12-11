@@ -1,8 +1,48 @@
+/**
+ * Default workshop timezone offset in minutes (matching `Date.prototype.getTimezoneOffset()`):
+ * WITA (Asia/Makassar, UTC+8) = -480.
+ */
+export const DEFAULT_WORKSHOP_TZ_OFFSET_MINUTES = -480;
+
+export function resolveTzOffset(raw?: string | number | null): number {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return Math.max(-840, Math.min(840, Math.trunc(raw)));
+  }
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isFinite(parsed)) {
+      return Math.max(-840, Math.min(840, Math.trunc(parsed)));
+    }
+  }
+  return DEFAULT_WORKSHOP_TZ_OFFSET_MINUTES;
+}
+
+export function getBrowserTzOffsetMinutes(): number {
+  if (typeof window === "undefined") {
+    return DEFAULT_WORKSHOP_TZ_OFFSET_MINUTES;
+  }
+  return new Date().getTimezoneOffset();
+}
+
 export function formatLocalDateKey(date: Date = new Date()): string {
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const dd = String(date.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+}
+
+export function formatLocalTimeString(date: Date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mi = String(date.getMinutes()).padStart(2, "0");
+  const ss = String(date.getSeconds()).padStart(2, "0");
+  return `${hh}:${mi}:${ss}`;
+}
+
+export function formatLocalDateTimeClock(date: Date = new Date()): string {
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  return `${dd}/${mm}/${yyyy} ${formatLocalTimeString(date)}`;
 }
 
 /**

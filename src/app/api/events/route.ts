@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeIngestOrSession } from "@/lib/api-ingest-auth";
+import {
+  resolveTzOffset,
+  toLocalDateKeyFromUtc,
+  toLocalTimeStringFromUtc,
+} from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
 const EVENTS_SECRET_ENVS = [
@@ -29,6 +34,7 @@ export async function GET(request: NextRequest) {
       ? Math.min(200, Math.max(1, parsedLimit))
       : 30;
     const cameraId = searchParams.get("cameraId")?.trim() || null;
+    const tzOffset = resolveTzOffset(searchParams.get("tzOffset"));
 
     const events = await prisma.detectionEvent.findMany({
       where: cameraId ? { camera: { code: cameraId } } : undefined,
@@ -45,8 +51,11 @@ export async function GET(request: NextRequest) {
       source: "neon-postgresql",
       events: events.map((e) => ({
         id: e.id,
-        timestamp: e.timestamp.toTimeString().slice(0, 8),
+        timestamp: toLocalTimeStringFromUtc(e.timestamp, tzOffset),
+        timestampIso: e.timestamp.toISOString(),
+        date: toLocalDateKeyFromUtc(e.timestamp, tzOffset),
         cameraId: e.camera.code,
+        cameraName: e.camera.name,
         zoneId: e.zone.id,
         zoneLabel: `${e.zone.code} • ${e.zone.name}`,
         zoneColor: e.zone.color,
@@ -190,13 +199,21 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const tzOffset = resolveTzOffset(
+      new URL(request.url).searchParams.get("tzOffset") ??
+        (typeof body.tzOffset === "number" ? body.tzOffset : null)
+    );
+
     return NextResponse.json({
       ok: true,
       message: "Event deteksi dari Afi Vision tersimpan di Neon PostgreSQL.",
       event: {
         id: createdEvent.id,
-        timestamp: createdEvent.timestamp.toTimeString().slice(0, 8),
+        timestamp: toLocalTimeStringFromUtc(createdEvent.timestamp, tzOffset),
+        timestampIso: createdEvent.timestamp.toISOString(),
+        date: toLocalDateKeyFromUtc(createdEvent.timestamp, tzOffset),
         cameraId: createdEvent.camera.code,
+        cameraName: createdEvent.camera.name,
         zoneId: createdEvent.zone.id,
         zoneLabel: `${createdEvent.zone.code} • ${createdEvent.zone.name}`,
         zoneColor: createdEvent.zone.color,

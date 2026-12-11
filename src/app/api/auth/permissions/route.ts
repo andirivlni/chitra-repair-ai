@@ -4,12 +4,17 @@ import { getRolePermissionsFromDb, getServerAuthSession } from "@/lib/rbac";
 export async function GET() {
   const current = await getServerAuthSession();
   if (!current) {
-    return NextResponse.json({
-      ok: true,
-      authenticated: false,
-      user: null,
-      permissions: null,
-    });
+    return NextResponse.json(
+      {
+        ok: false,
+        authenticated: false,
+        code: "UNAUTHORIZED",
+        error: "Belum ada sesi aktif.",
+        user: null,
+        permissions: null,
+      },
+      { status: 401 }
+    );
   }
 
   const permissions = await getRolePermissionsFromDb(current.role);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { formatLocalTimeString } from "@/lib/date-utils";
 import {
   insertPolygonPoint,
   removePolygonPoint,
@@ -159,7 +160,7 @@ export function CctvCanvas({
   fillContainer = false,
   useExternalDetections = false,
   externalBadge,
-  modelLabel = "mod2.pt",
+  modelLabel = "Model AI",
   onDetectionsChange,
 }: CctvCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -305,7 +306,7 @@ export function CctvCanvas({
       const yyyy = now.getFullYear();
       const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const day = days[now.getDay()];
-      const time = now.toTimeString().slice(0, 8);
+      const time = formatLocalTimeString(now);
       setClockText(`${dd}-${mm}-${yyyy} ${day} ${time}`);
     };
     updateClock();
@@ -666,6 +667,14 @@ export function CctvCanvas({
             const bh = (det.h / 100) * VIDEO_COORD_H;
             const tagWidth = Math.max(76, labelText.length * 8.2);
             const tagHeight = 20;
+            const clampedTagX = Math.max(
+              4,
+              Math.min(VIDEO_COORD_W - tagWidth - 4, bx)
+            );
+            const clampedTagY = Math.max(
+              4,
+              Math.min(VIDEO_COORD_H - tagHeight - 4, by - tagHeight - 2)
+            );
 
             return (
               <g key={det.id} className="pointer-events-none">
@@ -683,10 +692,10 @@ export function CctvCanvas({
                   rx={3}
                 />
 
-                {/* Sleek, compact label tag directly above bbox */}
+                {/* Sleek, compact label tag clamped inside canvas */}
                 <rect
-                  x={bx}
-                  y={Math.max(4, by - tagHeight - 2)}
+                  x={clampedTagX}
+                  y={clampedTagY}
                   width={tagWidth}
                   height={tagHeight}
                   rx={4}
@@ -694,8 +703,8 @@ export function CctvCanvas({
                   fillOpacity={0.92}
                 />
                 <text
-                  x={bx + 7}
-                  y={Math.max(18, by - 7)}
+                  x={clampedTagX + 7}
+                  y={clampedTagY + 14.5}
                   fontSize="12.5"
                   fontWeight="600"
                   fill="#ffffff"

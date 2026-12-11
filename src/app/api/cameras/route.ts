@@ -4,26 +4,57 @@ import { requireAuth } from "@/lib/rbac";
 import { hasMenuPermission } from "@/lib/rbac-shared";
 import { ensureCamerasInDb } from "@/lib/workshop-db";
 
-function formatCamera(c: {
-  id: string;
-  code: string;
-  name: string;
-  location: string;
-  status: string;
-  streamType: string;
-  streamUrl: string | null;
-}) {
-  return {
+function sanitizePublicStreamUrl(rawUrl: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return undefined;
+    }
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function formatCamera(
+  c: {
+    id: string;
+    code: string;
+    name: string;
+    location: string;
+    status: string;
+    streamType: string;
+    streamUrl: string | null;
+  },
+  includeInternal: boolean
+) {
+  const base = {
     id: c.code,
-    dbId: c.id,
     name: c.name,
     location: c.location,
-    status: c.status === "offline" ? "offline" : "online",
+    status: c.status === "offline" ? ("offline" as const) : ("online" as const),
     streamType:
       c.streamType === "rtsp_webrtc" || c.streamType === "hls"
-        ? c.streamType
-        : "simulation",
-    streamUrl: c.streamUrl ?? undefined,
+        ? (c.streamType as "rtsp_webrtc" | "hls")
+        : ("simulation" as const),
+    streamUrl: includeInternal
+      ? c.streamUrl ?? undefined
+      : sanitizePublicStreamUrl(c.streamUrl),
+  };
+
+  if (!includeInternal) {
+    return base;
+  }
+
+  return {
+    ...base,
+    dbId: c.id,
   };
 }
 
@@ -45,6 +76,10 @@ export async function GET() {
     );
   }
 
+  const canManageCameras =
+    hasMenuPermission(guard.permissions, "pengaturan", "edit") ||
+    hasMenuPermission(guard.permissions, "cv_config", "edit");
+
   try {
     await ensureCamerasInDb();
     const cams = await prisma.camera.findMany({
@@ -53,8 +88,7 @@ export async function GET() {
     });
     return NextResponse.json({
       ok: true,
-      source: "neon-postgresql",
-      cameras: cams.map(formatCamera),
+      cameras: cams.map((cam) => formatCamera(cam, canManageCameras)),
     });
   } catch {
     return NextResponse.json(
@@ -139,8 +173,8 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      camera: formatCamera(updated),
-      cameras: cams.map(formatCamera),
+      camera: formatCamera(updated, true),
+      cameras: cams.map((cam) => formatCamera(cam, true)),
     });
   } catch {
     return NextResponse.json(

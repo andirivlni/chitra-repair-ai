@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   formatLocalDateKey,
   getLocalDayBoundsUtc,
+  resolveTzOffset,
   toLocalDateKeyFromUtc,
   toLocalTimeStringFromUtc,
 } from "@/lib/date-utils";
@@ -31,13 +32,16 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const dateParam = searchParams.get("date")?.trim() || "latest";
     const cameraIdParam = searchParams.get("cameraId")?.trim() || "all";
-    const parsedTz = Number.parseInt(searchParams.get("tzOffset") ?? "0", 10);
-    const tzOffset = Number.isFinite(parsedTz) ? parsedTz : 0;
+    const tzOffset = resolveTzOffset(searchParams.get("tzOffset"));
 
-    const parsedLimit = Number.parseInt(searchParams.get("limit") ?? "100", 10);
+    const parsedLimit = Number.parseInt(searchParams.get("limit") ?? "25", 10);
     const limit = Number.isFinite(parsedLimit)
       ? Math.min(500, Math.max(1, parsedLimit))
-      : 100;
+      : 25;
+
+    const parsedPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+    const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+    const skip = (page - 1) * limit;
 
     const [durationDates, latestEvents] = await Promise.all([
       prisma.shiftDuration.findMany({
@@ -69,10 +73,7 @@ export async function GET(request: NextRequest) {
       dateParam === "all"
         ? "all"
         : dateParam === "latest"
-        ? durationDates[0]?.date ??
-          (latestEvents[0]
-            ? toLocalDateKeyFromUtc(latestEvents[0].timestamp, tzOffset)
-            : todayKey)
+        ? availableDates[0] ?? todayKey
         : isValidDateKey(dateParam)
         ? dateParam
         : todayKey;
@@ -80,54 +81,11 @@ export async function GET(request: NextRequest) {
     const cameraFilter =
       cameraIdParam && cameraIdParam !== "all" ? cameraIdParam : null;
 
-    // 1. Daily zone durations from DB
     const durationWhere = {
       ...(resolvedDate !== "all" ? { date: resolvedDate } : {}),
       ...(cameraFilter ? { zone: { camera: { code: cameraFilter } } } : {}),
     };
 
-    const durationRows = await prisma.shiftDuration.findMany({
-      where: durationWhere,
-      include: {
-        zone: {
-          include: { camera: true },
-        },
-      },
-      orderBy: [{ date: "desc" }, { zone: { code: "asc" } }],
-    });
-
-    const durationMap = new Map<
-      string,
-      {
-        zoneId: string;
-        zoneLabel: string;
-        zoneColor: string;
-        cameraId: string;
-        cameraName: string;
-        repairingMinutes: number;
-        notRepairingMinutes: number;
-      }
-    >();
-
-    for (const row of durationRows) {
-      const existing = durationMap.get(row.zoneId);
-      if (existing) {
-        existing.repairingMinutes += row.repairingMinutes;
-        existing.notRepairingMinutes += row.notRepairingMinutes;
-      } else {
-        durationMap.set(row.zoneId, {
-          zoneId: row.zoneId,
-          zoneLabel: `${row.zone.code} • ${row.zone.name}`,
-          zoneColor: row.zone.color,
-          cameraId: row.zone.camera.code,
-          cameraName: row.zone.camera.name,
-          repairingMinutes: row.repairingMinutes,
-          notRepairingMinutes: row.notRepairingMinutes,
-        });
-      }
-    }
-
-    // 2. Historical DetectionEvent rows from DB
     const eventWhere: {
       camera?: { code: string };
       timestamp?: { gte: Date; lte: Date };
@@ -141,74 +99,82 @@ export async function GET(request: NextRequest) {
       eventWhere.timestamp = { gte: start, lte: end };
     }
 
-    const dbEvents = await prisma.detectionEvent.findMany({
-      where: eventWhere,
-      include: {
-        zone: true,
-        camera: true,
-      },
-      orderBy: { timestamp: "desc" },
-      take: limit,
-    });
+    const [
+      durationRows,
+      eventZoneGroups,
+      eventNullDurationGroups,
+      totalEvents,
+      dbEvents,
+    ] = await Promise.all([
+      prisma.shiftDuration.findMany({
+        where: durationWhere,
+        include: {
+          zone: {
+            include: { camera: true },
+          },
+        },
+        orderBy: [{ date: "desc" }, { zone: { code: "asc" } }],
+      }),
+      prisma.detectionEvent.groupBy({
+        by: ["zoneId", "label"],
+        where: eventWhere,
+        _count: { _all: true },
+        _sum: { durationSec: true },
+      }),
+      prisma.detectionEvent.groupBy({
+        by: ["zoneId", "label"],
+        where: { ...eventWhere, durationSec: null },
+        _count: { _all: true },
+      }),
+      prisma.detectionEvent.count({ where: eventWhere }),
+      prisma.detectionEvent.findMany({
+        where: eventWhere,
+        include: {
+          zone: true,
+          camera: true,
+        },
+        orderBy: { timestamp: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
 
-    // If no duration summary rows exist yet, derive zone breakdown from DetectionEvent
-    let durationSource: "daily_summary" | "events_derived" | "empty" =
-      durationMap.size > 0 ? "daily_summary" : "empty";
-
-    if (durationMap.size === 0 && dbEvents.length > 0) {
-      const derivedSeconds = new Map<
-        string,
-        {
-          zoneId: string;
-          zoneLabel: string;
-          zoneColor: string;
-          cameraId: string;
-          cameraName: string;
-          repairingSec: number;
-          notRepairingSec: number;
-        }
-      >();
-
-      for (const evt of dbEvents) {
-        const entry = derivedSeconds.get(evt.zoneId) ?? {
-          zoneId: evt.zoneId,
-          zoneLabel: `${evt.zone.code} • ${evt.zone.name}`,
-          zoneColor: evt.zone.color,
-          cameraId: evt.camera.code,
-          cameraName: evt.camera.name,
-          repairingSec: 0,
-          notRepairingSec: 0,
-        };
-        const weightSec =
-          typeof evt.durationSec === "number" && evt.durationSec > 0
-            ? evt.durationSec
-            : 10;
-        if (evt.label === "Repairing") {
-          entry.repairingSec += weightSec;
-        } else {
-          entry.notRepairingSec += weightSec;
-        }
-        derivedSeconds.set(evt.zoneId, entry);
+    const shiftDurationByZone = new Map<
+      string,
+      {
+        zoneId: string;
+        zoneCode: string;
+        zoneLabel: string;
+        zoneColor: string;
+        cameraId: string;
+        cameraName: string;
+        repairingMinutes: number;
+        notRepairingMinutes: number;
       }
+    >();
 
-      for (const [zId, item] of derivedSeconds.entries()) {
-        durationMap.set(zId, {
-          zoneId: item.zoneId,
-          zoneLabel: item.zoneLabel,
-          zoneColor: item.zoneColor,
-          cameraId: item.cameraId,
-          cameraName: item.cameraName,
-          repairingMinutes:
-            item.repairingSec > 0
-              ? Math.max(1, Math.round(item.repairingSec / 60))
-              : 0,
-          notRepairingMinutes:
-            item.notRepairingSec > 0
-              ? Math.max(1, Math.round(item.notRepairingSec / 60))
-              : 0,
+    for (const row of durationRows) {
+      const existing = shiftDurationByZone.get(row.zoneId);
+      if (existing) {
+        existing.repairingMinutes += row.repairingMinutes;
+        existing.notRepairingMinutes += row.notRepairingMinutes;
+      } else {
+        shiftDurationByZone.set(row.zoneId, {
+          zoneId: row.zoneId,
+          zoneCode: row.zone.code,
+          zoneLabel: `${row.zone.code} • ${row.zone.name}`,
+          zoneColor: row.zone.color,
+          cameraId: row.zone.camera.code,
+          cameraName: row.zone.camera.name,
+          repairingMinutes: row.repairingMinutes,
+          notRepairingMinutes: row.notRepairingMinutes,
         });
       }
-      durationSource = "events_derived";
+    }
+
+    const nullCountMap = new Map<string, number>();
+    for (const grp of eventNullDurationGroups) {
+      nullCountMap.set(`${grp.zoneId}::${grp.label}`, grp._count._all);
     }
 
     const classBreakdown: Record<string, number> = {
@@ -219,9 +185,122 @@ export async function GET(request: NextRequest) {
       "Not Repairing": 0,
     };
 
-    for (const evt of dbEvents) {
-      classBreakdown[evt.label] = (classBreakdown[evt.label] ?? 0) + 1;
+    const eventSecByZone = new Map<
+      string,
+      { repairingSec: number; notRepairingSec: number }
+    >();
+
+    for (const grp of eventZoneGroups) {
+      const count = grp._count._all;
+      classBreakdown[grp.label] = (classBreakdown[grp.label] ?? 0) + count;
+
+      const nullCount = nullCountMap.get(`${grp.zoneId}::${grp.label}`) ?? 0;
+      const explicitSum = grp._sum.durationSec ?? 0;
+      const totalSec = explicitSum + nullCount * 10;
+
+      const entry = eventSecByZone.get(grp.zoneId) ?? {
+        repairingSec: 0,
+        notRepairingSec: 0,
+      };
+      if (grp.label === "Repairing") {
+        entry.repairingSec += totalSec;
+      } else {
+        entry.notRepairingSec += totalSec;
+      }
+      eventSecByZone.set(grp.zoneId, entry);
     }
+
+    // Fetch zone/camera metadata for any zone present in events but absent from ShiftDuration
+    const missingZoneIds = Array.from(eventSecByZone.keys()).filter(
+      (id) => !shiftDurationByZone.has(id)
+    );
+    const missingZones =
+      missingZoneIds.length > 0
+        ? await prisma.zone.findMany({
+            where: { id: { in: missingZoneIds } },
+            include: { camera: true },
+          })
+        : [];
+    const missingZoneMeta = new Map(missingZones.map((z) => [z.id, z]));
+
+    const allZoneIds = new Set<string>([
+      ...shiftDurationByZone.keys(),
+      ...eventSecByZone.keys(),
+    ]);
+
+    const durations: Array<{
+      zoneId: string;
+      zoneLabel: string;
+      zoneColor: string;
+      cameraId: string;
+      cameraName: string;
+      repairingMinutes: number;
+      notRepairingMinutes: number;
+    }> = [];
+
+    let usedEventDerivation = false;
+
+    for (const zId of allZoneIds) {
+      const shiftEntry = shiftDurationByZone.get(zId);
+      const evtEntry = eventSecByZone.get(zId);
+      const evtRepairMin =
+        evtEntry && evtEntry.repairingSec > 0
+          ? Math.max(1, Math.round(evtEntry.repairingSec / 60))
+          : 0;
+      const evtIdleMin =
+        evtEntry && evtEntry.notRepairingSec > 0
+          ? Math.max(1, Math.round(evtEntry.notRepairingSec / 60))
+          : 0;
+
+      if (shiftEntry) {
+        if (
+          evtRepairMin > shiftEntry.repairingMinutes ||
+          evtIdleMin > shiftEntry.notRepairingMinutes
+        ) {
+          usedEventDerivation = true;
+        }
+        durations.push({
+          zoneId: shiftEntry.zoneId,
+          zoneLabel: shiftEntry.zoneLabel,
+          zoneColor: shiftEntry.zoneColor,
+          cameraId: shiftEntry.cameraId,
+          cameraName: shiftEntry.cameraName,
+          repairingMinutes: Math.max(shiftEntry.repairingMinutes, evtRepairMin),
+          notRepairingMinutes: Math.max(
+            shiftEntry.notRepairingMinutes,
+            evtIdleMin
+          ),
+        });
+      } else {
+        const meta = missingZoneMeta.get(zId);
+        if (!meta) continue;
+        usedEventDerivation = true;
+        durations.push({
+          zoneId: meta.id,
+          zoneLabel: `${meta.code} • ${meta.name}`,
+          zoneColor: meta.color,
+          cameraId: meta.camera.code,
+          cameraName: meta.camera.name,
+          repairingMinutes: evtRepairMin,
+          notRepairingMinutes: evtIdleMin,
+        });
+      }
+    }
+
+    durations.sort((a, b) => {
+      const camCmp = a.cameraId.localeCompare(b.cameraId);
+      if (camCmp !== 0) return camCmp;
+      return a.zoneLabel.localeCompare(b.zoneLabel);
+    });
+
+    const durationSource: "daily_summary" | "events_derived" | "empty" =
+      durations.length === 0
+        ? "empty"
+        : shiftDurationByZone.size === 0 || usedEventDerivation
+        ? "events_derived"
+        : "daily_summary";
+
+    const totalPages = Math.max(1, Math.ceil(totalEvents / limit));
 
     return NextResponse.json({
       ok: true,
@@ -230,11 +309,18 @@ export async function GET(request: NextRequest) {
       date: resolvedDate,
       cameraId: cameraFilter ?? "all",
       availableDates,
-      durations: Array.from(durationMap.values()),
+      durations,
       classBreakdown,
+      pagination: {
+        page,
+        limit,
+        totalEvents,
+        totalPages,
+      },
       events: dbEvents.map((e) => ({
         id: e.id,
         timestamp: toLocalTimeStringFromUtc(e.timestamp, tzOffset),
+        timestampIso: e.timestamp.toISOString(),
         date: toLocalDateKeyFromUtc(e.timestamp, tzOffset),
         cameraId: e.camera.code,
         cameraName: e.camera.name,

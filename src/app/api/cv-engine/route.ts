@@ -19,10 +19,17 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(request.url);
+  const envDefaultUrl =
+    process.env.CV_ENGINE_URL?.trim() || "http://127.0.0.1:8000";
   const engineUrl = resolveConfiguredEngineUrl(searchParams.get("engineUrl"));
   if (!engineUrl) {
     return NextResponse.json(
-      { ok: false, connected: false, error: "URL server FastAPI tidak valid." },
+      {
+        ok: false,
+        connected: false,
+        defaultEngineUrl: envDefaultUrl,
+        error: "URL server FastAPI tidak valid.",
+      },
       { status: 400 }
     );
   }
@@ -54,6 +61,7 @@ export async function GET(request: NextRequest) {
       connected: true,
       latencyMs,
       engineUrl,
+      defaultEngineUrl: envDefaultUrl,
       health: data,
     });
   } catch {
@@ -62,6 +70,8 @@ export async function GET(request: NextRequest) {
         ok: false,
         connected: false,
         latencyMs: null,
+        engineUrl,
+        defaultEngineUrl: envDefaultUrl,
         error: `cv-engine di ${engineUrl} tidak dapat dijangkau (offline).`,
       },
       { status: 502 }

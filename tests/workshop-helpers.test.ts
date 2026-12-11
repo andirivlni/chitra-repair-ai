@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  DEFAULT_WORKSHOP_TZ_OFFSET_MINUTES,
   formatLocalDateKey,
+  formatLocalDateTimeClock,
+  formatLocalTimeString,
   getLocalDayBoundsUtc,
+  resolveTzOffset,
   toLocalDateKeyFromUtc,
   toLocalTimeStringFromUtc,
 } from "../src/lib/date-utils.ts";
@@ -55,5 +59,18 @@ describe("date-utils", () => {
     const sampleUtc = new Date("2026-12-10T00:34:00.000Z"); // 08:34:00 UTC+8
     assert.equal(toLocalDateKeyFromUtc(sampleUtc, -480), "2026-12-10");
     assert.equal(toLocalTimeStringFromUtc(sampleUtc, -480), "08:34:00");
+  });
+
+  it("defaults tzOffset to WITA (-480) and formats local time/clock strings", () => {
+    assert.equal(DEFAULT_WORKSHOP_TZ_OFFSET_MINUTES, -480);
+    assert.equal(resolveTzOffset(undefined), -480);
+    assert.equal(resolveTzOffset(""), -480);
+    assert.equal(resolveTzOffset("not-a-number"), -480);
+    assert.equal(resolveTzOffset("-420"), -420);
+    assert.equal(resolveTzOffset(-540), -540);
+
+    const localSample = new Date(2026, 11, 11, 14, 53, 59);
+    assert.equal(formatLocalTimeString(localSample), "14:53:59");
+    assert.equal(formatLocalDateTimeClock(localSample), "11/12/2026 14:53:59");
   });
 });

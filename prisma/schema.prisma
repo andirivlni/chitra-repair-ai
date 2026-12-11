@@ -104,6 +104,10 @@ model DetectionEvent {
   trackId     String? // e.g. "T-01"
   durationSec Int?
   timestamp   DateTime @default(now())
+
+  @@index([timestamp(sort: Desc)])
+  @@index([cameraId, timestamp(sort: Desc)])
+  @@index([zoneId, timestamp(sort: Desc)])
 }
 
 model ShiftDuration {
@@ -166,4 +170,12 @@ model RbacRole {
   isSystem        Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model WorkshopConfig {
+  id           String   @id @default("default")
+  companyName  String   @default("Operational AI")
+  workshopName String   @default("Workshop Repair")
+  dataMode     String   @default("simulation") // "simulation" | "afi_vision"
+  updatedAt    DateTime @updatedAt
 }
