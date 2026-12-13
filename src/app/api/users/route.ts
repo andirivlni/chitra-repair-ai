@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "better-auth/crypto";
+import { extractRequestIp, recordAuditLog } from "@/lib/audit-log";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultRbacRoles, requireAuth } from "@/lib/rbac";
@@ -177,6 +178,17 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "USER_CREATED",
+      target: updatedUser.email,
+      detail: `Akun baru dibuat dengan role '${updatedUser.role}'.`,
+      ipAddress: extractRequestIp(request),
+      status: "ok",
+    });
+
     return NextResponse.json({
       ok: true,
       user: updatedUser,
@@ -263,6 +275,33 @@ export async function PATCH(request: NextRequest) {
       select: { id: true, name: true, email: true, role: true, approved: true },
     });
 
+    const actions: string[] = [];
+    if (body.unlock) actions.push("unlock");
+    if (body.revokeSessions) actions.push("cabut sesi");
+    if (body.newPassword && body.newPassword.length >= 6)
+      actions.push("reset password");
+    if (body.role && normalizeRole(body.role) !== normalizeRole(target.role)) {
+      actions.push(`role: ${target.role} → ${nextRole}`);
+    }
+    if (typeof body.approved === "boolean" && body.approved !== target.approved) {
+      actions.push(body.approved ? "approve akun" : "nonaktifkan");
+    }
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: body.revokeSessions
+        ? "SESSIONS_REVOKED"
+        : body.unlock
+        ? "ACCOUNT_UNLOCKED"
+        : "USER_UPDATED",
+      target: updated.email,
+      detail: actions.length > 0 ? actions.join(", ") : "Data pengguna diperbarui.",
+      ipAddress: extractRequestIp(request),
+      status: body.revokeSessions ? "warn" : "ok",
+    });
+
     return NextResponse.json({
       ok: true,
       user: updated,
@@ -314,6 +353,17 @@ export async function DELETE(request: NextRequest) {
       where: { identifier: target.email.toLowerCase() },
     });
     await prisma.user.delete({ where: { id } });
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "USER_DELETED",
+      target: target.email,
+      detail: `Akun pengguna (${target.role}) dihapus.`,
+      ipAddress: extractRequestIp(request),
+      status: "warn",
+    });
 
     return NextResponse.json({ ok: true, deletedId: id });
   } catch {

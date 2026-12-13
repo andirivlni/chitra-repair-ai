@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractRequestIp, recordAuditLog } from "@/lib/audit-log";
 import { DEFAULT_SETTINGS } from "@/lib/mock-data";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
@@ -110,6 +111,17 @@ export async function PATCH(request: NextRequest) {
         workshopName,
         dataMode,
       },
+    });
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "SETTINGS_UPDATED",
+      target: updated.workshopName,
+      detail: `Mode sumber data: ${updated.dataMode}, perusahaan: ${updated.companyName}.`,
+      ipAddress: extractRequestIp(request),
+      status: "ok",
     });
 
     return NextResponse.json({

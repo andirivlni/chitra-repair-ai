@@ -190,10 +190,10 @@ function LoginFormContent() {
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden flex-col items-center text-center gap-3">
             <div className="bg-[#16191e] px-3.5 py-2 rounded-lg border border-black/10">
-              <img
-                src="/rayip-logo.png"
-                alt="RAYIP"
-                className="h-7 w-auto object-contain"
+              <span
+                role="img"
+                aria-label="RAYIP"
+                className="block h-7 w-24 bg-[url('/rayip-logo.png')] bg-contain bg-no-repeat bg-center"
               />
             </div>
             <div>

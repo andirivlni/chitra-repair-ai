@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   Columns2,
   Layers,
   Maximize2,
   Minimize2,
   Scan,
   WifiOff,
+  X,
 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { CctvCanvas } from "@/components/CctvCanvas";
@@ -44,6 +46,16 @@ export default function LiveCctvClient() {
   const [liveBoxesByCam, setLiveBoxesByCam] = useState<
     Record<string, DetectionBox[]>
   >({});
+  const [smartAlert, setSmartAlert] = useState<{
+    key: string;
+    title: string;
+    detail: string;
+    triggeredAt: string;
+  } | null>(null);
+  const [alertDismissedKey, setAlertDismissedKey] = useState<string | null>(
+    null
+  );
+  const idleStreakByZoneRef = useRef<Map<string, number>>(new Map());
 
   const activeCameras = useMemo(
     () => cameras.filter((c) => c.id !== "cctv-03"),
@@ -156,6 +168,64 @@ export default function LiveCctvClient() {
     );
     return summarizeDetections(allBoxes);
   }, [activeCameras, visibleDetectionsByCam]);
+
+  const latestVisibleRef = useRef(visibleDetectionsByCam);
+  const latestCamerasRef = useRef(activeCameras);
+  const latestZonesRef = useRef(zones);
+  useEffect(() => {
+    latestVisibleRef.current = visibleDetectionsByCam;
+    latestCamerasRef.current = activeCameras;
+    latestZonesRef.current = zones;
+  }, [visibleDetectionsByCam, activeCameras, zones]);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const timer = setInterval(() => {
+      const streaks = idleStreakByZoneRef.current;
+      let triggered: { key: string; label: string; sec: number } | null = null;
+
+      for (const cam of latestCamerasRef.current) {
+        const camZones = latestZonesRef.current.filter(
+          (z) => z.cameraId === cam.id
+        );
+        const boxes = latestVisibleRef.current[cam.id] ?? [];
+        for (const z of camZones) {
+          const inZone = boxes.filter(
+            (b) => resolveBoxZone(b, camZones)?.id === z.id
+          );
+          const hasIdle = inZone.some(
+            (b) => b.label === "Not Working" || b.label === "Not Repairing"
+          );
+          const hasRepairing = inZone.some((b) => b.label === "Repairing");
+          const nextSec =
+            hasIdle && !hasRepairing ? (streaks.get(z.id) ?? 0) + 2 : 0;
+          streaks.set(z.id, nextSec);
+          if (nextSec >= 20 && (!triggered || nextSec > triggered.sec)) {
+            triggered = {
+              key: z.id,
+              label: `${cam.name} · ${z.code} (${z.name})`,
+              sec: nextSec,
+            };
+          }
+        }
+      }
+
+      if (triggered) {
+        if (alertDismissedKey !== triggered.key) {
+          setSmartAlert({
+            key: triggered.key,
+            title: `Smart Alert Idle · ${triggered.label}`,
+            detail: `Status Not Working berlangsung ${triggered.sec} detik berturut-turut.`,
+            triggeredAt: formatLocalTimeString(),
+          });
+        }
+      } else {
+        setSmartAlert(null);
+        if (alertDismissedKey !== null) setAlertDismissedKey(null);
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [isLoading, alertDismissedKey]);
 
   const zoneOccupancyRows = useMemo(() => {
     return activeCameras.flatMap((cam) => {
@@ -545,6 +615,45 @@ export default function LiveCctvClient() {
                 );
               })}
         </div>
+
+        {/* Smart Alert Banner (Idle / Zona) */}
+        {smartAlert && (
+          <div
+            className={`rounded-lg border px-4 py-2.5 flex items-center justify-between gap-3 text-xs ${
+              isFullscreen
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AlertTriangle
+                className={`w-4 h-4 shrink-0 ${
+                  isFullscreen ? "text-rose-400" : "text-rose-600"
+                }`}
+                strokeWidth={1.75}
+              />
+              <div className="truncate">
+                <span className="font-medium">{smartAlert.title}</span>
+                <span className="mx-1.5 opacity-60">·</span>
+                <span>{smartAlert.detail}</span>
+                <span className="ml-1.5 font-mono opacity-75">
+                  ({smartAlert.triggeredAt})
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAlertDismissedKey(smartAlert.key);
+                setSmartAlert(null);
+              }}
+              className="p-1 rounded hover:bg-black/5 cursor-pointer shrink-0"
+              title="Tutup peringatan"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          </div>
+        )}
 
         {/* Bottom Operations Summary (Dual Mode) */}
         {!isFocusMode && (

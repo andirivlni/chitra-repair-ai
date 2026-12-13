@@ -12,6 +12,7 @@ import {
   Clock,
   Download,
   Info,
+  Printer,
   RefreshCw,
 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
@@ -61,7 +62,7 @@ const CLASS_META: Array<{ key: string; label: string; color: string }> = [
 
 export default function LaporanClient() {
   const { can } = useAuth();
-  const { cameras, selectedDate, setSelectedDate } = useWorkshop();
+  const { cameras, settings, selectedDate, setSelectedDate } = useWorkshop();
 
   const [dateFilter, setDateFilter] = useState<string>(selectedDate);
   const [cameraFilter, setCameraFilter] = useState<string>("all");
@@ -190,11 +191,31 @@ export default function LaporanClient() {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportPdf = () => {
+    window.print();
+  };
+
   return (
     <DashboardShell>
       <div className="space-y-4">
+        {/* Print-only Report Masthead */}
+        <div className="hidden print:block border-b border-black/20 pb-3 mb-2">
+          <div className="text-xs uppercase tracking-wider text-[#525252]">
+            {settings.companyName} · {settings.workshopName}
+          </div>
+          <h1 className="text-lg font-semibold text-[#171717]">
+            Laporan Produktivitas Workshop ({activeDateLabel})
+          </h1>
+          <div className="text-xs text-[#525252]">
+            Filter Kamera:{" "}
+            {cameraFilter === "all"
+              ? "Semua Kamera"
+              : cameras.find((c) => c.id === cameraFilter)?.name ?? cameraFilter}
+          </div>
+        </div>
+
         {/* Header + Filter Controls */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-medium text-[#171717] tracking-[-0.01em] tabular-nums">
@@ -218,15 +239,26 @@ export default function LaporanClient() {
                 <span>Refresh</span>
               </button>
               {can("reports:export") ? (
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  disabled={durations.length === 0 && events.length === 0}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-50"
-                >
-                  <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Export CSV
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    disabled={durations.length === 0 && events.length === 0}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-black/[0.08] bg-white text-[#171717] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                  >
+                    <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    Export PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    disabled={durations.length === 0 && events.length === 0}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    Export CSV
+                  </button>
+                </>
               ) : (
                 <span className="px-2.5 py-1 rounded-md bg-[#f4f4f5] border border-black/[0.08] text-xs font-medium text-[#525252]">
                   Mode hanya lihat

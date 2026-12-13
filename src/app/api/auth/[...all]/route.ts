@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toNextJsHandler } from "better-auth/next-js";
+import { extractRequestIp, recordAuditLog } from "@/lib/audit-log";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -32,6 +33,13 @@ export async function POST(request: NextRequest) {
     if (email) {
       const status = await checkLoginLimit(email);
       if (status.locked) {
+        await recordAuditLog({
+          actorEmail: email,
+          action: "LOGIN_LOCKED",
+          detail: "Percobaan login ditolak karena akun terkunci (3x gagal).",
+          ipAddress: extractRequestIp(request),
+          status: "blocked",
+        });
         return NextResponse.json(
           {
             code: "ACCOUNT_LOCKED",
@@ -60,7 +68,7 @@ export async function POST(request: NextRequest) {
       if (authResponse.ok) {
         const userRecord = await prisma.user.findUnique({
           where: { email },
-          select: { id: true, approved: true },
+          select: { id: true, approved: true, role: true },
         });
         if (userRecord && !userRecord.approved) {
           await Promise.all([
@@ -68,6 +76,15 @@ export async function POST(request: NextRequest) {
               .deleteMany({ where: { userId: userRecord.id } })
               .catch(() => {}),
             resetLoginAttempts(email),
+            recordAuditLog({
+              actorId: userRecord.id,
+              actorEmail: email,
+              actorRole: userRecord.role,
+              action: "LOGIN_PENDING_APPROVAL",
+              detail: "Login ditolak karena akun belum disetujui Admin.",
+              ipAddress: extractRequestIp(request),
+              status: "warn",
+            }),
           ]);
           return NextResponse.json(
             {
@@ -79,7 +96,18 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        await resetLoginAttempts(email);
+        await Promise.all([
+          resetLoginAttempts(email),
+          recordAuditLog({
+            actorId: userRecord?.id ?? null,
+            actorEmail: email,
+            actorRole: userRecord?.role ?? null,
+            action: "LOGIN_SUCCESS",
+            detail: "Login berhasil ke konsol RAYIP.",
+            ipAddress: extractRequestIp(request),
+            status: "ok",
+          }),
+        ]);
         return authResponse;
       }
 
@@ -87,6 +115,13 @@ export async function POST(request: NextRequest) {
       if (authResponse.status >= 400 && authResponse.status < 500) {
         const updated = await recordFailedLogin(email);
         if (updated.locked) {
+          await recordAuditLog({
+            actorEmail: email,
+            action: "LOGIN_LOCKED",
+            detail: `Gagal login ${updated.attempts}/${updated.maxAttempts}x; akun dikunci sementara.`,
+            ipAddress: extractRequestIp(request),
+            status: "blocked",
+          });
           return NextResponse.json(
             {
               code: "ACCOUNT_LOCKED",
@@ -101,6 +136,14 @@ export async function POST(request: NextRequest) {
             { status: 429 }
           );
         }
+
+        await recordAuditLog({
+          actorEmail: email,
+          action: "LOGIN_FAILED",
+          detail: `Kredensial salah (${updated.attempts}/${updated.maxAttempts}).`,
+          ipAddress: extractRequestIp(request),
+          status: "warn",
+        });
 
         return NextResponse.json(
           {
@@ -157,6 +200,14 @@ export async function POST(request: NextRequest) {
           .deleteMany({ where: { userId: createdUser.id } })
           .catch(() => {});
       }
+      await recordAuditLog({
+        actorId: createdUser?.id ?? null,
+        actorEmail: email,
+        action: "SIGNUP_PENDING",
+        detail: "Registrasi akun baru (menunggu persetujuan Admin).",
+        ipAddress: extractRequestIp(request),
+        status: "warn",
+      });
     }
 
     const res = NextResponse.json(
@@ -184,9 +235,26 @@ export async function POST(request: NextRequest) {
     if (rawCookieToken) {
       const token = rawCookieToken.split(".")[0];
       if (token) {
+        const sess = await prisma.session
+          .findUnique({
+            where: { token },
+            include: { user: { select: { id: true, email: true, role: true } } },
+          })
+          .catch(() => null);
         await prisma.session
           .deleteMany({ where: { token } })
           .catch(() => {});
+        if (sess?.user) {
+          await recordAuditLog({
+            actorId: sess.user.id,
+            actorEmail: sess.user.email,
+            actorRole: sess.user.role,
+            action: "SIGNOUT",
+            detail: "Sesi dicabut saat logout.",
+            ipAddress: extractRequestIp(request),
+            status: "ok",
+          });
+        }
       }
     }
 

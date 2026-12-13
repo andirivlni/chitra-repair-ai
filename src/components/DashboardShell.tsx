@@ -110,7 +110,7 @@ export function DashboardShell({
 
       {/* Sidebar (240px Graphite) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-60 bg-[#111113] text-[#a1a1a6] flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-white/[0.08] shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-60 bg-[#111113] text-[#a1a1a6] flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 border-r border-white/[0.08] shrink-0 print:hidden ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -205,7 +205,7 @@ export function DashboardShell({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Top Bar (56px, hairline border) */}
-        <header className="h-14 bg-white border-b border-black/[0.08] px-4 lg:px-6 flex items-center sticky top-0 z-20 shrink-0">
+        <header className="h-14 bg-white border-b border-black/[0.08] px-4 lg:px-6 flex items-center sticky top-0 z-20 shrink-0 print:hidden">
           <div className="flex items-center gap-3 w-full">
             <button
               type="button"
@@ -227,7 +227,7 @@ export function DashboardShell({
 
         {/* Main Workspace */}
         <main
-          className={`flex-1 w-full mx-auto ${
+          className={`flex-1 w-full mx-auto print:p-0 print:max-w-none ${
             tvFit
               ? "p-4 lg:min-h-0 lg:overflow-hidden"
               : "p-4 lg:p-6 max-w-[1440px]"

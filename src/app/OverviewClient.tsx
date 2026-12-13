@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRightLeft,
   Camera,
   Eye,
@@ -70,6 +71,18 @@ export default function OverviewClient() {
       label: string;
     }>
   >([]);
+  const [smartAlert, setSmartAlert] = useState<{
+    key: string;
+    title: string;
+    detail: string;
+    severity: "critical" | "warning";
+    triggeredAt: string;
+  } | null>(null);
+  const [alertDismissedKey, setAlertDismissedKey] = useState<string | null>(
+    null
+  );
+  const idleStreakByZoneRef = useRef<Map<string, number>>(new Map());
+  const lowEffStreakRef = useRef<number>(0);
   const lastFeedPushRef = useRef<{
     ts: number;
     signature: string;
@@ -369,6 +382,71 @@ export default function OverviewClient() {
   const gaugeColor =
     kpis.ratio >= 75 ? "#4cc38a" : kpis.ratio >= 40 ? "#f18f38" : "#e5484d";
 
+  // Smart Alert monitor: detect continuous idle zone (>= 20s) or sustained low efficiency (< 40% for >= 14s)
+  useEffect(() => {
+    if (isLoading) return;
+
+    const timer = setInterval(() => {
+      const boxes = latestDetectionsRef.current;
+      const camZones = latestZonesRef.current;
+      const streaks = idleStreakByZoneRef.current;
+
+      let alertedZone: { label: string; sec: number } | null = null;
+      for (const z of camZones) {
+        const inZone = boxes.filter(
+          (d) => resolveBoxZone(d, camZones)?.id === z.id
+        );
+        const hasIdle = inZone.some(
+          (d) => d.label === "Not Working" || d.label === "Not Repairing"
+        );
+        const hasRepairing = inZone.some((d) => d.label === "Repairing");
+        const nextSec = hasIdle && !hasRepairing ? (streaks.get(z.id) ?? 0) + 2 : 0;
+        streaks.set(z.id, nextSec);
+        if (nextSec >= 20 && (!alertedZone || nextSec > alertedZone.sec)) {
+          alertedZone = { label: `${z.code} • ${z.name}`, sec: nextSec };
+        }
+      }
+
+      const summary = summarizeDetections(boxes);
+      if (summary.total >= 2 && summary.ratio < 40) {
+        lowEffStreakRef.current += 2;
+      } else {
+        lowEffStreakRef.current = 0;
+      }
+
+      if (alertedZone) {
+        const key = `idle-${alertedZone.label}`;
+        if (alertDismissedKey !== key) {
+          setSmartAlert({
+            key,
+            title: `Idle Terdeteksi · ${alertedZone.label}`,
+            detail: `Aktivitas Not Working berlangsung ${alertedZone.sec} detik berturut-turut.`,
+            severity: "critical",
+            triggeredAt: formatLocalTimeString(),
+          });
+        }
+      } else if (lowEffStreakRef.current >= 14) {
+        const key = `eff-${currentCamera.id}`;
+        if (alertDismissedKey !== key) {
+          setSmartAlert({
+            key,
+            title: `Efisiensi Rendah · ${currentCamera.name}`,
+            detail: `Rasio repairing berada di ${summary.ratio}% (di bawah ambang 40%).`,
+            severity: "warning",
+            triggeredAt: formatLocalTimeString(),
+          });
+        }
+      } else {
+        setSmartAlert(null);
+        if (alertDismissedKey !== null) {
+          setAlertDismissedKey(null);
+        }
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [isLoading, currentCamera.id, currentCamera.name, alertDismissedKey]);
+
   const hasLiveFrameOrDbData = !isLoading;
 
   return (
@@ -495,14 +573,16 @@ export default function OverviewClient() {
             <div className="text-[11px] text-[#76767d]">Real-time</div>
           </div>
 
-          <Link
-            href={can("cv:configure") ? "/cv-config" : "/laporan"}
-            prefetch={true}
-            title={can("cv:configure") ? "Pengaturan & Studio" : "Laporan"}
-            className="h-8 w-8 flex items-center justify-center rounded-lg bg-[#0f0f11] border border-white/[0.08] hover:bg-[#202024] text-[#a1a1a6] hover:text-[#ededed] transition-colors duration-150 shrink-0"
-          >
-            <SlidersHorizontal className="w-4 h-4" strokeWidth={1.5} />
-          </Link>
+          {can("cv:configure") && (
+            <Link
+              href="/cv-config"
+              prefetch={true}
+              title="Pengaturan & Studio"
+              className="h-8 w-8 flex items-center justify-center rounded-lg bg-[#0f0f11] border border-white/[0.08] hover:bg-[#202024] text-[#a1a1a6] hover:text-[#ededed] transition-colors duration-150 shrink-0"
+            >
+              <SlidersHorizontal className="w-4 h-4" strokeWidth={1.5} />
+            </Link>
+          )}
 
           {user && (
             <div className="h-8 hidden xl:flex items-center gap-2 px-2.5 rounded-lg bg-[#0f0f11] border border-white/[0.08] text-xs shrink-0">
@@ -759,6 +839,49 @@ export default function OverviewClient() {
                     title="Target 75%"
                   />
                 </div>
+
+                {smartAlert && (
+                  <div
+                    className={`rounded-lg border p-2.5 text-xs flex items-start justify-between gap-2 ${
+                      smartAlert.severity === "critical"
+                        ? "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                        : "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <AlertTriangle
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          smartAlert.severity === "critical"
+                            ? "text-rose-400"
+                            : "text-amber-400"
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-medium truncate">
+                          {smartAlert.title}
+                        </div>
+                        <div className="text-[11px] opacity-85 leading-snug">
+                          {smartAlert.detail}{" "}
+                          <span className="font-mono opacity-75">
+                            ({smartAlert.triggeredAt})
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlertDismissedKey(smartAlert.key);
+                        setSmartAlert(null);
+                      }}
+                      title="Tutup peringatan"
+                      className="p-0.5 rounded hover:bg-white/10 shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </section>

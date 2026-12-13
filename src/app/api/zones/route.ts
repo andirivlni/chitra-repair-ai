@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractRequestIp, recordAuditLog } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { DEFAULT_ZONES } from "@/lib/mock-data";
@@ -136,6 +137,17 @@ export async function POST(request: NextRequest) {
     }
 
     const syncedZones = await formatDbZones();
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "ZONES_UPDATED",
+      target: `${syncedZones.length} zona`,
+      detail: "Konfigurasi poligon zona workshop diperbarui di PostgreSQL.",
+      ipAddress: extractRequestIp(request),
+      status: "ok",
+    });
 
     return NextResponse.json({
       ok: true,

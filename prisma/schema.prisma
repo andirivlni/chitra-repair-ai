@@ -179,3 +179,19 @@ model WorkshopConfig {
   dataMode     String   @default("simulation") // "simulation" | "afi_vision"
   updatedAt    DateTime @updatedAt
 }
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action     String
+  target     String?
+  detail     String?
+  ipAddress  String?
+  status     String   @default("ok") // "ok" | "warn" | "blocked"
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+}

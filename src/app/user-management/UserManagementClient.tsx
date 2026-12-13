@@ -21,12 +21,26 @@ import {
 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { useAuth } from "@/context/AuthContext";
+import { getBrowserTzOffsetMinutes } from "@/lib/date-utils";
 import {
   createEmptyPermissionMap,
   createFullPermissionMap,
   createViewOnlyPermissionMap,
   getDefaultPermissionsForRole,
 } from "@/lib/rbac-shared";
+
+interface AuditLogRow {
+  id: string;
+  date: string;
+  timestamp: string;
+  actorEmail: string | null;
+  actorRole: string | null;
+  action: string;
+  target: string | null;
+  detail: string | null;
+  ipAddress: string | null;
+  status: string;
+}
 
 interface ManagedUserRow {
   id: string;
@@ -69,6 +83,11 @@ export default function UserManagementClient() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "normal" | "locked"
   >("all");
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
+  const [auditStatusFilter, setAuditStatusFilter] = useState<
+    "all" | "ok" | "warn" | "blocked"
+  >("all");
+  const [auditLoading, setAuditLoading] = useState(false);
 
   // Create Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -97,6 +116,25 @@ export default function UserManagementClient() {
     setTimeout(() => setStatusMsg(null), 2600);
   };
 
+  const loadAuditLogs = useCallback(async (statusFilterVal = auditStatusFilter) => {
+    setAuditLoading(true);
+    try {
+      const tzOffset = getBrowserTzOffsetMinutes();
+      const res = await fetch(
+        `/api/audit-logs?status=${encodeURIComponent(statusFilterVal)}&limit=30&tzOffset=${tzOffset}`,
+        { cache: "no-store", credentials: "include" }
+      );
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && Array.isArray(data.logs)) {
+        setAuditLogs(data.logs);
+      }
+    } catch {
+      // Keep existing logs
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [auditStatusFilter]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -123,12 +161,13 @@ export default function UserManagementClient() {
     Promise.resolve().then(() => {
       if (!cancelled) {
         loadData();
+        loadAuditLogs(auditStatusFilter);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, canView, loadData]);
+  }, [authLoading, user, canView, loadData, loadAuditLogs, auditStatusFilter]);
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -782,6 +821,134 @@ export default function UserManagementClient() {
                       </tr>
                     );
                   })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Security & Audit Log Panel */}
+        <div className="bg-white rounded-lg border border-black/[0.08] overflow-hidden">
+          <div className="p-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[#c26213]" strokeWidth={1.5} />
+              <div>
+                <h3 className="text-sm font-medium text-[#171717]">
+                  Security &amp; Audit Log
+                </h3>
+                <p className="text-[11px] text-[#737373]">
+                  Jejak aktivitas autentikasi, lockout 3x, perubahan role, zona, dan pengaturan sistem
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={auditStatusFilter}
+                onChange={(e) =>
+                  setAuditStatusFilter(
+                    e.target.value as "all" | "ok" | "warn" | "blocked"
+                  )
+                }
+                aria-label="Filter status audit log"
+                className="h-8 px-2.5 rounded-md border border-black/[0.10] bg-white text-xs font-medium text-[#525252] outline-none"
+              >
+                <option value="all">Semua Kejadian</option>
+                <option value="ok">Sukses / Normal</option>
+                <option value="warn">Peringatan</option>
+                <option value="blocked">Diblokir / Lockout</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => loadAuditLogs(auditStatusFilter)}
+                disabled={auditLoading}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-black/[0.08] bg-white hover:bg-[#f4f4f5] text-xs font-medium text-[#525252] cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${auditLoading ? "animate-spin" : ""}`}
+                  strokeWidth={1.5}
+                />
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-xs">
+              <thead className="bg-[#fafafa] border-b border-black/[0.06] text-[#737373]">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium whitespace-nowrap">
+                    Waktu
+                  </th>
+                  <th className="text-left px-3 py-2 font-medium whitespace-nowrap">
+                    Aktor
+                  </th>
+                  <th className="text-left px-3 py-2 font-medium whitespace-nowrap">
+                    Aksi
+                  </th>
+                  <th className="text-left px-3 py-2 font-medium whitespace-nowrap">
+                    Status
+                  </th>
+                  <th className="text-left px-3 py-2 font-medium">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.05]">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-3 py-6 text-center text-[#737373]"
+                    >
+                      {auditLoading
+                        ? "Memuat audit log..."
+                        : "Belum ada catatan audit keamanan pada filter ini."}
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-[#fafafa]">
+                      <td className="px-3 py-2 font-mono text-[11px] text-[#737373] whitespace-nowrap tabular-nums">
+                        {log.date} {log.timestamp}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span className="font-mono text-[11px] text-[#171717]">
+                          {log.actorEmail ?? "system"}
+                        </span>
+                        {log.actorRole && (
+                          <span className="ml-1.5 text-[10px] font-mono text-[#737373]">
+                            ({log.actorRole})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[11px] font-medium text-[#171717] whitespace-nowrap">
+                        {log.action}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`inline-block whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-medium border ${
+                            log.status === "blocked"
+                              ? "bg-rose-50 border-rose-200 text-rose-700"
+                              : log.status === "warn"
+                              ? "bg-amber-50 border-amber-200 text-amber-800"
+                              : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          }`}
+                        >
+                          {log.status === "blocked"
+                            ? "Blocked"
+                            : log.status === "warn"
+                            ? "Warning"
+                            : "OK"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-[#525252] min-w-[220px]">
+                        {log.target ? (
+                          <span className="font-mono text-[11px] text-[#171717] mr-1.5">
+                            [{log.target}]
+                          </span>
+                        ) : null}
+                        <span>{log.detail ?? "-"}</span>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>

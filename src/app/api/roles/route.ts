@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractRequestIp, recordAuditLog } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultRbacRoles, requireAuth } from "@/lib/rbac";
 import {
@@ -108,6 +109,17 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "ROLE_CREATED",
+      target: created.slug,
+      detail: `Role baru '${created.name}' dibuat (scope: ${created.scope}).`,
+      ipAddress: extractRequestIp(request),
+      status: "ok",
+    });
+
     return NextResponse.json({
       ok: true,
       role: {
@@ -209,6 +221,17 @@ export async function PATCH(request: NextRequest) {
       where: { role: updated.slug },
     });
 
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "ROLE_PERMISSIONS_UPDATED",
+      target: updated.slug,
+      detail: `Izin/scope role '${updated.name}' diperbarui (${updated.scope}).`,
+      ipAddress: extractRequestIp(request),
+      status: "ok",
+    });
+
     return NextResponse.json({
       ok: true,
       role: {
@@ -269,6 +292,17 @@ export async function DELETE(request: NextRequest) {
     });
 
     await prisma.rbacRole.delete({ where: { id } });
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      actorEmail: guard.user.email,
+      actorRole: guard.role,
+      action: "ROLE_DELETED",
+      target: existing.slug,
+      detail: `Role '${existing.name}' dihapus; akun terkait dialihkan ke viewer.`,
+      ipAddress: extractRequestIp(request),
+      status: "warn",
+    });
 
     return NextResponse.json({ ok: true, deletedId: id });
   } catch {
