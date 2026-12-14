@@ -111,6 +111,7 @@ function VisionStudioContent() {
   // FastAPI Engine Connection Settings
   const [fastApiUrl, setFastApiUrl] = useState("http://127.0.0.1:8000");
   const [apiKey, setApiKey] = useState("");
+  const [hasServerApiKey, setHasServerApiKey] = useState(false);
   const [engineStatus, setEngineStatus] = useState<
     "connected" | "disconnected" | "testing"
   >("disconnected");
@@ -183,6 +184,9 @@ function VisionStudioContent() {
         });
         const data = await res.json().catch(() => null);
         if (cancelled) return;
+        if (typeof data?.hasServerApiKey === "boolean") {
+          setHasServerApiKey(data.hasServerApiKey);
+        }
         if (
           !savedUrl &&
           typeof data?.defaultEngineUrl === "string" &&
@@ -654,7 +658,11 @@ function VisionStudioContent() {
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
                       className="w-full h-9 px-3 rounded-md border border-black/[0.10] font-mono text-xs text-[#171717] outline-none focus:border-[#f18f38] transition-colors duration-150"
-                      placeholder="Opsional jika CV_ENGINE_API_KEY diset"
+                      placeholder={
+                        hasServerApiKey
+                          ? "Tersimpan di server (kosongkan untuk default)"
+                          : "Opsional jika CV_ENGINE_API_KEY diset"
+                      }
                     />
                   </div>
                 </div>
