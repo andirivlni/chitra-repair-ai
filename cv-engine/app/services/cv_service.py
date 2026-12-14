@@ -111,6 +111,33 @@ def letterbox_image(img: np.ndarray, new_shape: int = 640) -> Tuple[np.ndarray, 
     return padded, ratio, dw, dh
 
 
+def draw_detection_box(
+    annotated: np.ndarray,
+    bx1: int,
+    by1: int,
+    bx2: int,
+    by2: int,
+    cid: int,
+    text: str,
+) -> None:
+    """Draws a bounding box and clamped label pill on an OpenCV image."""
+    color = CLASS_COLORS[cid % len(CLASS_COLORS)]
+    cv2.rectangle(annotated, (bx1, by1), (bx2, by2), color, 2)
+    (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+    pill_top = max(0, by1 - 20)
+    pill_bottom = pill_top + 20
+    cv2.rectangle(annotated, (bx1, pill_top), (bx1 + tw + 6, pill_bottom), color, -1)
+    cv2.putText(
+        annotated,
+        text,
+        (bx1 + 3, pill_bottom - 5),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.5,
+        (255, 255, 255),
+        1,
+    )
+
+
 def get_onnx_session(model_path: Optional[str] = None):
     """Lazily loads and caches the ONNX runtime session for a given model path."""
     if not model_path:
@@ -371,13 +398,15 @@ def run_yolo_detection(
                         y2=by2
                     ))
                     classes_summary[label] = classes_summary.get(label, 0) + 1
-
-                    color = CLASS_COLORS[cid % len(CLASS_COLORS)]
-                    cv2.rectangle(annotated, (bx, by), (bx2, by2), color, 2)
-                    text = f"{label} {int(conf * 100)}%"
-                    (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-                    cv2.rectangle(annotated, (bx, by - 20), (bx + tw + 6, by), color, -1)
-                    cv2.putText(annotated, text, (bx + 3, by - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+                    draw_detection_box(
+                        annotated,
+                        bx,
+                        by,
+                        bx2,
+                        by2,
+                        cid,
+                        f"T-{len(boxes_out):02d} {label} {int(conf * 100)}%",
+                    )
 
             elapsed_ms = (time.time() - start_time) * 1000
             return DetectionResult(
@@ -417,13 +446,15 @@ def run_yolo_detection(
                             y2=by2
                         ))
                         classes_summary[label] = classes_summary.get(label, 0) + 1
-
-                        color = CLASS_COLORS[cid % len(CLASS_COLORS)]
-                        cv2.rectangle(annotated, (bx1, by1), (bx2, by2), color, 2)
-                        text = f"{label} {int(conf * 100)}%"
-                        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-                        cv2.rectangle(annotated, (bx1, by1 - 20), (bx1 + tw + 6, by1), color, -1)
-                        cv2.putText(annotated, text, (bx1 + 3, by1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+                        draw_detection_box(
+                            annotated,
+                            bx1,
+                            by1,
+                            bx2,
+                            by2,
+                            cid,
+                            f"T-{len(boxes_out):02d} {label} {int(conf * 100)}%",
+                        )
 
                 elapsed_ms = (time.time() - start_time) * 1000
                 return DetectionResult(

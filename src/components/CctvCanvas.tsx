@@ -660,12 +660,13 @@ export function CctvCanvas({
             };
             const strokeColor = colorMap[det.label] ?? "#0089b6";
             const tagBg = strokeColor;
-            const labelText = `${det.label} ${Math.round(det.confidence * 100)}%`;
+            const idPrefix = det.trackId ? `${det.trackId} ` : "";
+            const labelText = `${idPrefix}${det.label} ${Math.round(det.confidence * 100)}%`;
             const bx = (det.x / 100) * VIDEO_COORD_W;
             const by = (det.y / 100) * VIDEO_COORD_H;
             const bw = (det.w / 100) * VIDEO_COORD_W;
             const bh = (det.h / 100) * VIDEO_COORD_H;
-            const tagWidth = Math.max(76, labelText.length * 8.2);
+            const tagWidth = Math.max(84, Math.ceil(labelText.length * 7.6) + 14);
             const tagHeight = 20;
             const clampedTagX = Math.max(
               4,
