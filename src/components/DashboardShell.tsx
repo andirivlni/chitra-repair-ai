@@ -227,7 +227,7 @@ export function DashboardShell({
 
         {/* Main Workspace */}
         <main
-          className={`flex-1 w-full mx-auto print:p-0 print:max-w-none print:w-full ${
+          className={`flex-1 w-full mx-auto print:px-7 print:py-6 print:max-w-none print:w-full ${
             tvFit
               ? "p-4 lg:min-h-0 lg:overflow-hidden"
               : "p-4 lg:p-6 max-w-[1440px]"

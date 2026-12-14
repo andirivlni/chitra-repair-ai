@@ -286,19 +286,19 @@ export default function LaporanClient() {
               {idx + 1}
             </td>
           )}
-          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
             {evt.date}
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#525252] tabular-nums whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 font-mono text-[#525252] tabular-nums whitespace-nowrap">
             {displayTime}
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 text-[#525252] whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 text-[#525252] whitespace-nowrap">
             {evt.cameraName}
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
             {evt.trackId ?? "-"}
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 font-medium text-[#171717]">
+          <td className="py-2 print:py-2 print:px-2 font-medium text-[#171717]">
             <span className="inline-flex items-center gap-2">
               <span
                 className="w-2 h-2 rounded-full shrink-0"
@@ -307,7 +307,7 @@ export default function LaporanClient() {
               <span>{evt.zoneLabel}</span>
             </span>
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 font-medium whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 font-medium whitespace-nowrap">
             <span
               className={
                 evt.label === "Repairing"
@@ -322,7 +322,7 @@ export default function LaporanClient() {
               {evt.label}
             </span>
           </td>
-          <td className="py-2 print:py-1.5 print:px-2 text-right font-mono text-[#525252] tabular-nums whitespace-nowrap">
+          <td className="py-2 print:py-2 print:px-2 text-right font-mono text-[#525252] tabular-nums whitespace-nowrap">
             {Math.round(evt.confidence * 100)}%
           </td>
         </tr>
@@ -331,11 +331,11 @@ export default function LaporanClient() {
 
   return (
     <DashboardShell>
-      <div className="space-y-4">
+      <div className="space-y-4 print:space-y-5 print:w-full print:box-border">
         {/* Print-only Report Masthead & Summary KPIs */}
-        <div className="hidden print:block space-y-3 pb-3 border-b-2 border-[#171717]">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
+        <div className="hidden print:block space-y-3.5 pb-4 border-b-2 border-[#171717]">
+          <div className="flex items-start justify-between gap-6">
+            <div className="space-y-1 min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-widest text-[#737373]">
                 {settings.companyName} · {settings.workshopName}
               </div>
@@ -357,44 +357,44 @@ export default function LaporanClient() {
                 </span>
               </div>
             </div>
-            <div className="text-right shrink-0 space-y-0.5">
-              <div className="inline-block px-2 py-0.5 rounded bg-[#171717] text-white text-[10px] font-semibold tracking-wide">
+            <div className="text-right shrink-0 space-y-1">
+              <div className="inline-block px-2.5 py-0.5 rounded bg-[#171717] text-white text-[10px] font-semibold tracking-wide">
                 RAYIP REPORT
               </div>
               {printedAtLabel && (
-                <div className="text-[10px] text-[#737373]">
+                <div className="text-[10px] text-[#737373] whitespace-nowrap">
                   Dicetak: {printedAtLabel}
                 </div>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 pt-1">
-            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+          <div className="grid grid-cols-4 gap-3 pt-1">
+            <div className="rounded-md border border-[#d4d4d8] bg-[#fafafa] px-3.5 py-2.5">
               <div className="text-[10px] text-[#737373]">Total Zona</div>
-              <div className="text-sm font-bold text-[#171717] tabular-nums">
+              <div className="text-sm font-bold text-[#171717] tabular-nums mt-0.5">
                 {summaryTotals.zoneCount} zona
               </div>
             </div>
-            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+            <div className="rounded-md border border-[#d4d4d8] bg-[#fafafa] px-3.5 py-2.5">
               <div className="text-[10px] text-[#737373]">Total Repairing</div>
-              <div className="text-sm font-bold text-[#0089b6] tabular-nums">
+              <div className="text-sm font-bold text-[#0089b6] tabular-nums mt-0.5">
                 {formatDurationID(summaryTotals.repairingMinutes)}
               </div>
             </div>
-            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+            <div className="rounded-md border border-[#d4d4d8] bg-[#fafafa] px-3.5 py-2.5">
               <div className="text-[10px] text-[#737373]">
                 Idle / Not Repairing
               </div>
-              <div className="text-sm font-bold text-[#525252] tabular-nums">
+              <div className="text-sm font-bold text-[#525252] tabular-nums mt-0.5">
                 {formatDurationID(summaryTotals.notRepairingMinutes)}
               </div>
             </div>
-            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+            <div className="rounded-md border border-[#d4d4d8] bg-[#fafafa] px-3.5 py-2.5">
               <div className="text-[10px] text-[#737373]">
                 Efisiensi Rata-rata
               </div>
-              <div className="text-sm font-bold text-[#171717] tabular-nums">
+              <div className="text-sm font-bold text-[#171717] tabular-nums mt-0.5">
                 {summaryTotals.efficiencyPct}% ({summaryTotals.totalEvents} event)
               </div>
             </div>
@@ -533,7 +533,7 @@ export default function LaporanClient() {
         )}
 
         {/* Zone Duration Breakdown */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4 print-avoid-break print:border-[#d4d4d8] print:p-3.5">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4 print-avoid-break print:border-[#d4d4d8] print:p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <BarChart3 className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
@@ -632,7 +632,7 @@ export default function LaporanClient() {
         </div>
 
         {/* 4-Class Activity Distribution from Real Events */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print-avoid-break print:border-[#d4d4d8] print:p-3.5">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print-avoid-break print:border-[#d4d4d8] print:p-4 print:space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <Activity
@@ -677,7 +677,7 @@ export default function LaporanClient() {
         </div>
 
         {/* Full Event Log with Pagination */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print:border-[#d4d4d8] print:p-3.5">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print:border-0 print:rounded-none print:p-0 print:pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <Clock className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
@@ -721,31 +721,31 @@ export default function LaporanClient() {
             </div>
           ) : (
             <div className="overflow-x-auto print:overflow-visible">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-xs border-collapse print:border print:border-[#d4d4d8]">
                 <thead>
-                  <tr className="border-b border-black/[0.08] print:border-[#d4d4d8] print:bg-[#f4f4f5] text-[#737373] print:text-[#171717] text-left">
-                    <th className="hidden print:table-cell py-1.5 px-2 font-semibold text-center w-9">
+                  <tr className="border-b border-black/[0.08] print:border-b print:border-[#d4d4d8] print:bg-[#f4f4f5] text-[#737373] print:text-[#171717] text-left">
+                    <th className="hidden print:table-cell py-2 px-2 font-semibold text-center w-9">
                       No
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Tanggal
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Waktu
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Kamera
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Track ID
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Zona
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold">
                       Kelas
                     </th>
-                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold text-right">
+                    <th className="py-2 print:py-2 print:px-2 font-medium print:font-semibold text-right">
                       Confidence
                     </th>
                   </tr>

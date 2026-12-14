@@ -32,12 +32,19 @@ body {
 
 @page {
   size: A4 portrait;
-  margin: 12mm 12mm 14mm 12mm;
+  margin: 14mm 14mm 16mm 14mm;
 }
 
 @media print {
+  * {
+    box-sizing: border-box;
+  }
+
   html,
   body {
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #171717 !important;
     font-size: 11px !important;
