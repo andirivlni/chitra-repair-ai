@@ -418,9 +418,21 @@ async def resolve_cv_model_path(
     """
     Resolves the exact file path for a Computer Vision model by identifier (ID, name, or filename).
     """
-    if not identifier or identifier in ["default", "yolov8n"]:
+    if not identifier or identifier in ["default"]:
+        configured_path = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
         pt_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
-        onnx_path = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
+        onnx_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.onnx")
+        if os.path.exists(configured_path):
+            return configured_path
+        if os.path.exists(pt_path):
+            return pt_path
+        if os.path.exists(onnx_path):
+            return onnx_path
+        return None
+
+    if identifier == "yolov8n":
+        pt_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
+        onnx_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.onnx")
         if os.path.exists(pt_path):
             return pt_path
         if os.path.exists(onnx_path):
@@ -478,11 +490,22 @@ async def resolve_model_file_path(
     if not identifier:
         return None
 
-    if identifier in ["default", "yolov8n", "yolov8n.pt"]:
+    if identifier in ["default"]:
+        configured_path = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
+        if os.path.exists(configured_path):
+            return configured_path
         pt_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
         if os.path.exists(pt_path):
             return pt_path
-        onnx_path = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
+        onnx_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.onnx")
+        if os.path.exists(onnx_path):
+            return onnx_path
+
+    if identifier in ["yolov8n", "yolov8n.pt"]:
+        pt_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
+        if os.path.exists(pt_path):
+            return pt_path
+        onnx_path = os.path.join(settings.WEIGHTS_DIR, "yolov8n.onnx")
         if os.path.exists(onnx_path):
             return onnx_path
 

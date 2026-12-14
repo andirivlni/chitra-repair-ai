@@ -64,11 +64,26 @@ async def lifespan(app: FastAPI):
         logger.warning(f"Could not seed demo models on startup: {e}")
 
     logger.info(f"{settings.APP_NAME} is ready to serve traffic!")
+
+    def _warm_default_cv_model():
+        try:
+            configured = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
+            if configured.endswith(".pt") and os.path.exists(configured):
+                from app.services.cv_service import get_yolo_pt_model
+                get_yolo_pt_model(configured)
+                logger.info(f"Preloaded default YOLO model: {configured}")
+        except Exception as e:
+            logger.warning(f"Failed to preload default YOLO model: {e}")
+
+    preload_task = asyncio.create_task(asyncio.to_thread(_warm_default_cv_model))
     forecast_task = asyncio.create_task(monitor_forecasts())
     try:
         yield
     finally:
+        preload_task.cancel()
         forecast_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await preload_task
         with suppress(asyncio.CancelledError):
             await forecast_task
     logger.info("Shutting down application...")

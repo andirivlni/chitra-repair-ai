@@ -31,6 +31,14 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+          {
+            key: "Access-Control-Allow-Origin",
+            value: "https://rayip.vercel.app",
+          },
+          {
+            key: "Vary",
+            value: "Origin",
+          },
         ],
       },
     ];

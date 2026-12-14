@@ -25,7 +25,8 @@ const TELEMETRY_SECRET_HEADERS = [
 ] as const;
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://rayip.vercel.app",
+  Vary: "Origin",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, X-API-Key, X-Webhook-Secret, X-Telemetry-Key",
