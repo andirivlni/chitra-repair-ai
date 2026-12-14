@@ -138,7 +138,7 @@ def process_video(
     source_video: str,
     web_video_label: str,
     output_json: str,
-    model_path: str = "cv-engine/weights/exp-4.pt",
+    model_path: str = "cv-engine/weights/exp-5.pt",
     sample_interval_sec: float = 0.5,
     imgsz: int = 768,
 ) -> None:

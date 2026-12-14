@@ -196,13 +196,26 @@ export const DEFAULT_EVENTS: DetectionEvent[] = [
 
 export const DEFAULT_MODELS: AIModelConfig[] = [
   {
+    id: "model-exp5",
+    name: "YOLO Workshop Activity (exp-5.pt)",
+    version: "5.0.0",
+    source: "Afi Vision",
+    classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
+    confidenceThreshold: 0.35,
+    active: true,
+    uploadedAt: "2026-12-14 14:30",
+    workflowName: "Workshop Activity 4-Class YOLO26s (exp-5)",
+    endpointUrl: "/api/events",
+    fileName: "exp-5.pt",
+  },
+  {
     id: "model-exp4",
     name: "YOLO Workshop Activity (exp-4.pt)",
     version: "4.0.0",
     source: "Afi Vision",
     classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
     confidenceThreshold: 0.35,
-    active: true,
+    active: false,
     uploadedAt: "2026-12-14 08:50",
     workflowName: "Workshop Activity 4-Class YOLO (exp-4)",
     endpointUrl: "/api/events",

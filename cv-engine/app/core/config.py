@@ -65,7 +65,7 @@ class Settings(BaseSettings):
 
     # CV & Model Config
     WEIGHTS_DIR: str = "weights"
-    CV_MODEL_NAME: str = "exp-4.pt"
+    CV_MODEL_NAME: str = "exp-5.pt"
     CV_CONFIDENCE_THRESHOLD: float = 0.35
 
     # Runtime capability detection

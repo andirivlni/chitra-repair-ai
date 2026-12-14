@@ -202,12 +202,23 @@ async function main() {
     await prisma.aIModelConfig.createMany({
       data: [
         {
+          name: "YOLO Workshop Activity (exp-5.pt)",
+          version: "5.0.0",
+          source: "Afi Vision",
+          classes: "Repairing,Not Working,Sweeping,Moving Tire",
+          confidenceThreshold: 0.35,
+          active: true,
+          workflowName: "Workshop Activity 4-Class YOLO26s (exp-5)",
+          endpointUrl: "/api/events",
+          fileName: "exp-5.pt",
+        },
+        {
           name: "YOLO Workshop Activity (exp-4.pt)",
           version: "4.0.0",
           source: "Afi Vision",
           classes: "Repairing,Not Working,Sweeping,Moving Tire",
           confidenceThreshold: 0.35,
-          active: true,
+          active: false,
           workflowName: "Workshop Activity 4-Class YOLO (exp-4)",
           endpointUrl: "/api/events",
           fileName: "exp-4.pt",

@@ -94,6 +94,15 @@ async function prepareImageForUpload(file: File, maxDim = 1280): Promise<File> {
 
 function resolveModelMetrics(modelName: string): ModelBenchmarkMetrics {
   const lower = modelName.toLowerCase();
+  if (lower.includes("exp-5") || lower.includes("exp5")) {
+    return {
+      map50: "95.3%",
+      precision: "94.5%",
+      recall: "91.1%",
+      targetFps: "28–35 FPS",
+      architecture: "YOLO26s Workshop 4-Class (exp-5)",
+    };
+  }
   if (lower.includes("exp-4") || lower.includes("exp4")) {
     return {
       map50: "93.2%",
@@ -792,10 +801,13 @@ function VisionStudioContent() {
                       className="w-full h-9 px-3 rounded-md border border-black/[0.10] bg-white font-medium text-[#171717] outline-none focus:border-[#f18f38] cursor-pointer"
                     >
                       <option value="default">
-                        Default Engine (exp-4.pt / CV_MODEL_NAME)
+                        Default Engine (exp-5.pt / CV_MODEL_NAME)
+                      </option>
+                      <option value="exp-5.pt">
+                        exp-5.pt (Model Workshop Terbaru 4-Class)
                       </option>
                       <option value="exp-4.pt">
-                        exp-4.pt (Model Workshop Terbaru 4-Class)
+                        exp-4.pt (Model Workshop v4 4-Class)
                       </option>
                       <option value="mod2.pt">
                         mod2.pt (Model Workshop v2 4-Class)
