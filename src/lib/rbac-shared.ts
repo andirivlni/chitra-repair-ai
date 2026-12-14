@@ -74,7 +74,7 @@ export const MENU_GROUPS: MenuGroupDefinition[] = [
         key: "laporan",
         label: "Laporan Aktivitas",
         href: "/laporan",
-        resource: "/laporan • Export CSV",
+        resource: "/laporan • Export Excel & PDF",
         groupId: "monitoring",
       },
     ],

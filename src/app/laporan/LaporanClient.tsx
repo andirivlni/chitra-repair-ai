@@ -10,8 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
+  FileSpreadsheet,
   Info,
+  Loader2,
   Printer,
   RefreshCw,
 } from "lucide-react";
@@ -23,6 +24,11 @@ import {
   getBrowserTzOffsetMinutes,
 } from "@/lib/date-utils";
 import { formatDurationID } from "@/lib/mock-data";
+import {
+  computeReportSummaryTotals,
+  downloadWorkshopReportExcel,
+  sanitizeReportFilenameSlug,
+} from "@/lib/report-export";
 
 interface ReportDurationRow {
   zoneId: string;
@@ -80,6 +86,11 @@ export default function LaporanClient() {
   );
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<"excel" | "pdf" | null>(
+    null
+  );
+  const [printEvents, setPrintEvents] = useState<ReportEventRow[] | null>(null);
+  const [printedAtLabel, setPrintedAtLabel] = useState<string>("");
 
   const loadReports = useCallback(
     async (targetDate: string, cameraId: string, targetPage: number) => {
@@ -147,6 +158,11 @@ export default function LaporanClient() {
     [classBreakdown]
   );
 
+  const summaryTotals = useMemo(
+    () => computeReportSummaryTotals(durations, classBreakdown, totalEvents),
+    [durations, classBreakdown, totalEvents]
+  );
+
   const activeDateLabel =
     dateFilter === "all"
       ? "Semua Tanggal"
@@ -154,63 +170,234 @@ export default function LaporanClient() {
       ? selectedDate
       : dateFilter;
 
-  const handleExportCsv = () => {
-    const lines: string[] = [];
-    if (durations.length > 0) {
-      lines.push(
-        "Zona,Kamera,Tanggal,Repairing (Menit),Not Repairing (Menit),Rasio (%)"
-      );
-      for (const r of durations) {
-        const total = r.repairingMinutes + r.notRepairingMinutes;
-        const ratio =
-          total > 0 ? Math.round((r.repairingMinutes / total) * 100) : 0;
-        lines.push(
-          `"${r.zoneLabel}","${r.cameraName}","${activeDateLabel}",${r.repairingMinutes},${r.notRepairingMinutes},${ratio}`
-        );
-      }
-    } else {
-      lines.push("Tanggal,Waktu,Kamera,Track ID,Zona,Kelas,Confidence (%)");
-      for (const evt of events) {
-        const timeStr = evt.timestampIso
-          ? formatLocalTimeString(new Date(evt.timestampIso))
-          : evt.timestamp;
-        lines.push(
-          `"${evt.date}","${timeStr}","${evt.cameraName}","${evt.trackId ?? "-"}","${evt.zoneLabel}","${evt.label}",${Math.round(evt.confidence * 100)}`
-        );
-      }
+  const activeCameraLabel =
+    cameraFilter === "all"
+      ? "Semua Kamera"
+      : cameras.find((c) => c.id === cameraFilter)?.name ?? cameraFilter;
+
+  const durationSourceLabel =
+    durationSource === "daily_summary"
+      ? "Rekap Harian"
+      : durationSource === "events_derived"
+      ? "Sinkron Rekap & DetectionEvent"
+      : "Belum Ada Data";
+
+  const printableEvents = printEvents ?? events;
+
+  const formatGeneratedNow = () =>
+    new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date());
+
+  const fetchAllFilteredEvents = useCallback(async (): Promise<
+    ReportEventRow[]
+  > => {
+    if (totalEvents <= events.length && events.length > 0) {
+      return events;
     }
-
-    const blob = new Blob([lines.join("\n")], {
-      type: "text/csv;charset=utf-8;",
+    const params = new URLSearchParams({
+      date: dateFilter,
+      cameraId: cameraFilter,
+      tzOffset: String(getBrowserTzOffsetMinutes()),
+      page: "1",
+      limit: "500",
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `laporan-repair-${activeDateLabel.replace(/\s+/g, "-").toLowerCase()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const res = await fetch(`/api/reports?${params.toString()}`, {
+      cache: "no-store",
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.ok && Array.isArray(data.events)) {
+      return data.events;
+    }
+    return events;
+  }, [dateFilter, cameraFilter, events, totalEvents]);
+
+  const handleExportExcel = async () => {
+    setExportingType("excel");
+    setErrorMsg(null);
+    try {
+      const fullEvents = await fetchAllFilteredEvents();
+      await downloadWorkshopReportExcel({
+        companyName: settings.companyName,
+        workshopName: settings.workshopName,
+        dateLabel: activeDateLabel,
+        cameraLabel: activeCameraLabel,
+        durationSourceLabel,
+        generatedAtLabel: formatGeneratedNow(),
+        durations,
+        classBreakdown,
+        classOrder: CLASS_META.map((c) => ({ key: c.key, label: c.label })),
+        events: fullEvents,
+      });
+    } catch {
+      setErrorMsg("Gagal membuat file Excel laporan.");
+    } finally {
+      setExportingType(null);
+    }
   };
 
-  const handleExportPdf = () => {
-    window.print();
+  const handleExportPdf = async () => {
+    setExportingType("pdf");
+    setErrorMsg(null);
+    try {
+      const fullEvents = await fetchAllFilteredEvents();
+      setPrintEvents(fullEvents);
+      setPrintedAtLabel(formatGeneratedNow());
+
+      const prevTitle = document.title;
+      const slug = sanitizeReportFilenameSlug(activeDateLabel) || "workshop";
+      document.title = `Laporan-Produktivitas-RAYIP-${slug}`;
+
+      const restoreTitle = () => {
+        document.title = prevTitle;
+      };
+      window.addEventListener("afterprint", restoreTitle, { once: true });
+
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          window.print();
+          setExportingType(null);
+          setTimeout(restoreTitle, 1500);
+        }, 80);
+      });
+    } catch {
+      setErrorMsg("Gagal menyiapkan tampilan cetak PDF.");
+      setExportingType(null);
+    }
   };
+
+  const renderEventRows = (
+    rows: ReportEventRow[],
+    showIndexColumn = false
+  ) =>
+    rows.map((evt, idx) => {
+      const displayTime = evt.timestampIso
+        ? formatLocalTimeString(new Date(evt.timestampIso))
+        : evt.timestamp;
+      return (
+        <tr
+          key={`${showIndexColumn ? "print" : "web"}-${evt.id}`}
+          className="hover:bg-[#fafafa] print:even:bg-[#fafafa]"
+        >
+          {showIndexColumn && (
+            <td className="py-1.5 px-2 font-mono text-[#737373] tabular-nums text-center">
+              {idx + 1}
+            </td>
+          )}
+          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
+            {evt.date}
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#525252] tabular-nums whitespace-nowrap">
+            {displayTime}
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 text-[#525252] whitespace-nowrap">
+            {evt.cameraName}
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 font-mono text-[#737373] tabular-nums whitespace-nowrap">
+            {evt.trackId ?? "-"}
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 font-medium text-[#171717]">
+            <span className="inline-flex items-center gap-2">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: evt.zoneColor }}
+              />
+              <span>{evt.zoneLabel}</span>
+            </span>
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 font-medium whitespace-nowrap">
+            <span
+              className={
+                evt.label === "Repairing"
+                  ? "text-[#0089b6]"
+                  : evt.label === "Moving Tire"
+                  ? "text-violet-600"
+                  : evt.label === "Sweeping"
+                  ? "text-amber-600"
+                  : "text-rose-600"
+              }
+            >
+              {evt.label}
+            </span>
+          </td>
+          <td className="py-2 print:py-1.5 print:px-2 text-right font-mono text-[#525252] tabular-nums whitespace-nowrap">
+            {Math.round(evt.confidence * 100)}%
+          </td>
+        </tr>
+      );
+    });
 
   return (
     <DashboardShell>
       <div className="space-y-4">
-        {/* Print-only Report Masthead */}
-        <div className="hidden print:block border-b border-black/20 pb-3 mb-2">
-          <div className="text-xs uppercase tracking-wider text-[#525252]">
-            {settings.companyName} · {settings.workshopName}
+        {/* Print-only Report Masthead & Summary KPIs */}
+        <div className="hidden print:block space-y-3 pb-3 border-b-2 border-[#171717]">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#737373]">
+                {settings.companyName} · {settings.workshopName}
+              </div>
+              <h1 className="text-xl font-bold text-[#171717] tracking-tight">
+                Laporan Produktivitas &amp; Aktivitas Workshop
+              </h1>
+              <div className="text-[11px] text-[#525252]">
+                Periode:{" "}
+                <span className="font-semibold text-[#171717]">
+                  {activeDateLabel}
+                </span>{" "}
+                · Kamera:{" "}
+                <span className="font-semibold text-[#171717]">
+                  {activeCameraLabel}
+                </span>{" "}
+                · Sumber:{" "}
+                <span className="font-medium text-[#171717]">
+                  {durationSourceLabel}
+                </span>
+              </div>
+            </div>
+            <div className="text-right shrink-0 space-y-0.5">
+              <div className="inline-block px-2 py-0.5 rounded bg-[#171717] text-white text-[10px] font-semibold tracking-wide">
+                RAYIP REPORT
+              </div>
+              {printedAtLabel && (
+                <div className="text-[10px] text-[#737373]">
+                  Dicetak: {printedAtLabel}
+                </div>
+              )}
+            </div>
           </div>
-          <h1 className="text-lg font-semibold text-[#171717]">
-            Laporan Produktivitas Workshop ({activeDateLabel})
-          </h1>
-          <div className="text-xs text-[#525252]">
-            Filter Kamera:{" "}
-            {cameraFilter === "all"
-              ? "Semua Kamera"
-              : cameras.find((c) => c.id === cameraFilter)?.name ?? cameraFilter}
+
+          <div className="grid grid-cols-4 gap-2 pt-1">
+            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+              <div className="text-[10px] text-[#737373]">Total Zona</div>
+              <div className="text-sm font-bold text-[#171717] tabular-nums">
+                {summaryTotals.zoneCount} zona
+              </div>
+            </div>
+            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+              <div className="text-[10px] text-[#737373]">Total Repairing</div>
+              <div className="text-sm font-bold text-[#0089b6] tabular-nums">
+                {formatDurationID(summaryTotals.repairingMinutes)}
+              </div>
+            </div>
+            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+              <div className="text-[10px] text-[#737373]">
+                Idle / Not Repairing
+              </div>
+              <div className="text-sm font-bold text-[#525252] tabular-nums">
+                {formatDurationID(summaryTotals.notRepairingMinutes)}
+              </div>
+            </div>
+            <div className="rounded border border-[#d4d4d8] bg-[#fafafa] px-3 py-2">
+              <div className="text-[10px] text-[#737373]">
+                Efisiensi Rata-rata
+              </div>
+              <div className="text-sm font-bold text-[#171717] tabular-nums">
+                {summaryTotals.efficiencyPct}% ({summaryTotals.totalEvents} event)
+              </div>
+            </div>
           </div>
         </div>
 
@@ -243,20 +430,38 @@ export default function LaporanClient() {
                   <button
                     type="button"
                     onClick={handleExportPdf}
-                    disabled={durations.length === 0 && events.length === 0}
+                    disabled={
+                      exportingType !== null ||
+                      (durations.length === 0 && events.length === 0)
+                    }
                     className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border border-black/[0.08] bg-white text-[#171717] hover:bg-[#f4f4f5] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                   >
-                    <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    Export PDF
+                    {exportingType === "pdf" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    )}
+                    <span>
+                      {exportingType === "pdf" ? "Menyiapkan..." : "Export PDF"}
+                    </span>
                   </button>
                   <button
                     type="button"
-                    onClick={handleExportCsv}
-                    disabled={durations.length === 0 && events.length === 0}
+                    onClick={handleExportExcel}
+                    disabled={
+                      exportingType !== null ||
+                      (durations.length === 0 && events.length === 0)
+                    }
                     className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] text-white hover:bg-[#262626] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                   >
-                    <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    Export CSV
+                    {exportingType === "excel" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+                    ) : (
+                      <FileSpreadsheet className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    )}
+                    <span>
+                      {exportingType === "excel" ? "Menyiapkan..." : "Export Excel"}
+                    </span>
                   </button>
                 </>
               ) : (
@@ -280,6 +485,7 @@ export default function LaporanClient() {
                   const val = e.target.value;
                   setDateFilter(val);
                   setPage(1);
+                  setPrintEvents(null);
                   if (val !== "all" && val !== "latest") {
                     setSelectedDate(val);
                   }
@@ -303,6 +509,7 @@ export default function LaporanClient() {
                 onChange={(e) => {
                   setCameraFilter(e.target.value);
                   setPage(1);
+                  setPrintEvents(null);
                 }}
                 className="h-8 px-2.5 rounded-md border border-black/[0.10] bg-white text-[#171717] outline-none focus:border-[#f18f38] cursor-pointer"
               >
@@ -324,7 +531,7 @@ export default function LaporanClient() {
         )}
 
         {/* Zone Duration Breakdown */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-4 print-avoid-break print:border-[#d4d4d8] print:p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <BarChart3 className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
@@ -413,7 +620,7 @@ export default function LaporanClient() {
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 text-xs text-[#737373] pt-1">
+          <div className="flex items-center gap-1.5 text-xs text-[#737373] pt-1 print:hidden">
             <Info
               className="w-3.5 h-3.5 text-[#737373] shrink-0"
               strokeWidth={1.5}
@@ -423,7 +630,7 @@ export default function LaporanClient() {
         </div>
 
         {/* 4-Class Activity Distribution from Real Events */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print-avoid-break print:border-[#d4d4d8] print:p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <Activity
@@ -437,7 +644,7 @@ export default function LaporanClient() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.08] border border-black/[0.08] rounded-md overflow-hidden bg-[#fafafa] text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-5 print:grid-cols-5 divide-y sm:divide-y-0 print:divide-y-0 sm:divide-x print:divide-x divide-black/[0.08] border border-black/[0.08] print:border-[#d4d4d8] rounded-md overflow-hidden bg-[#fafafa] text-xs">
             {CLASS_META.map((cls) => {
               const count = classBreakdown[cls.key] ?? 0;
               const pct =
@@ -468,7 +675,7 @@ export default function LaporanClient() {
         </div>
 
         {/* Full Event Log with Pagination */}
-        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3">
+        <div className="bg-white rounded-lg border border-black/[0.08] p-4 space-y-3 print:border-[#d4d4d8] print:p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-[#171717]">
               <Clock className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
@@ -476,8 +683,11 @@ export default function LaporanClient() {
                 Riwayat event deteksi ({totalEvents})
               </span>
             </div>
+            <span className="hidden print:inline text-[11px] font-mono text-[#525252] tabular-nums">
+              Menampilkan {printableEvents.length} dari {totalEvents} event
+            </span>
             {totalPages > 1 && (
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex items-center gap-1.5 text-xs print:hidden">
                 <button
                   type="button"
                   disabled={page <= 1 || loading}
@@ -508,70 +718,55 @@ export default function LaporanClient() {
               Tidak ada event deteksi pada filter tanggal/kamera ini.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-black/[0.08] text-[#737373] text-left">
-                    <th className="py-2 font-medium">Tanggal</th>
-                    <th className="py-2 font-medium">Waktu</th>
-                    <th className="py-2 font-medium">Kamera</th>
-                    <th className="py-2 font-medium">Track ID</th>
-                    <th className="py-2 font-medium">Zona</th>
-                    <th className="py-2 font-medium">Kelas</th>
-                    <th className="py-2 font-medium text-right">Confidence</th>
+                  <tr className="border-b border-black/[0.08] print:border-[#d4d4d8] print:bg-[#f4f4f5] text-[#737373] print:text-[#171717] text-left">
+                    <th className="hidden print:table-cell py-1.5 px-2 font-semibold text-center w-9">
+                      No
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Tanggal
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Waktu
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Kamera
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Track ID
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Zona
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold">
+                      Kelas
+                    </th>
+                    <th className="py-2 print:py-1.5 print:px-2 font-medium print:font-semibold text-right">
+                      Confidence
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05]">
-                  {events.map((evt) => {
-                    const displayTime = evt.timestampIso
-                      ? formatLocalTimeString(new Date(evt.timestampIso))
-                      : evt.timestamp;
-                    return (
-                      <tr key={evt.id} className="hover:bg-[#fafafa]">
-                        <td className="py-2 font-mono text-[#737373] tabular-nums">
-                          {evt.date}
-                        </td>
-                        <td className="py-2 font-mono text-[#525252] tabular-nums">
-                          {displayTime}
-                        </td>
-                        <td className="py-2 text-[#525252]">{evt.cameraName}</td>
-                        <td className="py-2 font-mono text-[#737373] tabular-nums">
-                          {evt.trackId ?? "-"}
-                        </td>
-                        <td className="py-2 font-medium text-[#171717]">
-                          <span className="inline-flex items-center gap-2">
-                            <span
-                              className="w-2 h-2 rounded-full"
-                              style={{ backgroundColor: evt.zoneColor }}
-                            />
-                            {evt.zoneLabel}
-                          </span>
-                        </td>
-                        <td className="py-2 font-medium">
-                          <span
-                            className={
-                              evt.label === "Repairing"
-                                ? "text-[#0089b6]"
-                                : evt.label === "Moving Tire"
-                                ? "text-violet-600"
-                                : evt.label === "Sweeping"
-                                ? "text-amber-600"
-                                : "text-rose-600"
-                            }
-                          >
-                            {evt.label}
-                          </span>
-                        </td>
-                        <td className="py-2 text-right font-mono text-[#525252] tabular-nums">
-                          {Math.round(evt.confidence * 100)}%
-                        </td>
-                      </tr>
-                    );
-                  })}
+                <tbody className="divide-y divide-black/[0.05] print:hidden">
+                  {renderEventRows(events, false)}
+                </tbody>
+                <tbody className="hidden print:table-row-group divide-y divide-black/[0.08]">
+                  {renderEventRows(printableEvents, true)}
                 </tbody>
               </table>
             </div>
           )}
+        </div>
+
+        {/* Print-only Document Footer */}
+        <div className="hidden print:flex items-center justify-between text-[10px] text-[#737373] border-t border-black/15 pt-2">
+          <span>
+            RAYIP Vision Analytics · {settings.companyName} ({settings.workshopName})
+          </span>
+          <span>
+            Filter: {activeDateLabel} · {activeCameraLabel}
+          </span>
         </div>
       </div>
     </DashboardShell>

@@ -96,7 +96,7 @@ export function DashboardShell({
 
   return (
     <div
-      className={`flex bg-[#fafafa] text-[#171717] ${
+      className={`flex bg-[#fafafa] text-[#171717] print:block print:bg-white ${
         tvFit ? "min-h-screen lg:h-screen lg:overflow-hidden" : "min-h-screen"
       }`}
     >
@@ -203,7 +203,7 @@ export function DashboardShell({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 print:block">
         {/* Top Bar (56px, hairline border) */}
         <header className="h-14 bg-white border-b border-black/[0.08] px-4 lg:px-6 flex items-center sticky top-0 z-20 shrink-0 print:hidden">
           <div className="flex items-center gap-3 w-full">
@@ -227,7 +227,7 @@ export function DashboardShell({
 
         {/* Main Workspace */}
         <main
-          className={`flex-1 w-full mx-auto print:p-0 print:max-w-none ${
+          className={`flex-1 w-full mx-auto print:p-0 print:max-w-none print:w-full ${
             tvFit
               ? "p-4 lg:min-h-0 lg:overflow-hidden"
               : "p-4 lg:p-6 max-w-[1440px]"
