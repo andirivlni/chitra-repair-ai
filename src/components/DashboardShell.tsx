@@ -33,7 +33,7 @@ const NAV_ITEMS: Array<{
   menuKey: MenuKey;
 }> = [
   { href: "/", label: "Overview", icon: LayoutDashboard, menuKey: "overview" },
-  { href: "/live-cctv", label: "Live CCTV", icon: Video, menuKey: "live_cctv" },
+  { href: "/live-cctv", label: "Dual CCTV", icon: Video, menuKey: "live_cctv" },
   { href: "/zona", label: "Zona Workshop", icon: Layers, menuKey: "zona" },
   { href: "/cv-config", label: "Vision & Model AI", icon: Eye, menuKey: "cv_config" },
   { href: "/laporan", label: "Laporan Aktivitas", icon: BarChart3, menuKey: "laporan" },

@@ -629,7 +629,7 @@ export default function PengaturanClient() {
                   href="/live-cctv"
                   className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-black/[0.08] text-xs font-medium text-[#525252] hover:bg-[#f4f4f5] transition-colors"
                 >
-                  <span>Live CCTV</span>
+                  <span>Dual CCTV</span>
                   <ArrowRight className="w-3 h-3" strokeWidth={1.5} />
                 </Link>
               </div>

@@ -65,7 +65,7 @@ export const MENU_GROUPS: MenuGroupDefinition[] = [
       },
       {
         key: "live_cctv",
-        label: "Live CCTV",
+        label: "Dual CCTV",
         href: "/live-cctv",
         resource: "/live-cctv • Dual Camera",
         groupId: "monitoring",

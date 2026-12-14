@@ -288,7 +288,7 @@ export default function LiveCctvClient() {
         >
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <h2 className="text-base font-medium tracking-[-0.01em]">
-              Live Dual CCTV Monitoring
+              Dual CCTV Monitoring
             </h2>
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-xs font-medium tabular-nums ${
