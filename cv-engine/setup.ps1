@@ -2,15 +2,21 @@ $ErrorActionPreference = "Stop"
 
 Write-Host "[1/6] Membuat virtual environment"
 if (-not (Test-Path ".venv\Scripts\python.exe")) {
-    py -3 -m venv .venv
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        py -3 -m venv .venv
+    } else {
+        python -m venv .venv
+    }
 }
 $Python = (Resolve-Path ".venv\Scripts\python.exe").Path
 
 Write-Host "[2/6] Memperbarui pip"
 & $Python -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "Gagal memperbarui pip." }
 
 Write-Host "[3/6] Memasang dependency"
 & $Python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw "Gagal memasang dependency dari requirements.txt." }
 
 Write-Host "[4/6] Menyiapkan .env"
 if (-not (Test-Path ".env")) {
