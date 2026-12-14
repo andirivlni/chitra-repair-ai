@@ -234,25 +234,45 @@ def apply_opencv_filter(
 
     elif filter_type == "contours":
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        edges = cv2.Canny(gray, 50, 150)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+        edges = cv2.Canny(blurred, 50, 150)
         contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         processed = img.copy()
         cv2.drawContours(processed, contours, -1, (0, 255, 0), 2)
         meta["contour_count"] = len(contours)
 
+    elif filter_type == "clahe":
+        lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+        cl = clahe.apply(l_ch)
+        merged = cv2.merge((cl, a_ch, b_ch))
+        processed = cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
+
+    elif filter_type == "sharpen":
+        kernel = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]], dtype=np.float32)
+        processed = cv2.filter2D(img, -1, kernel)
+
     elif filter_type == "face_detect":
-        # Built-in OpenCV Haar Cascade face detector
-        if not hasattr(cv2, "CascadeClassifier"):
-            raise RuntimeError("OpenCV pada environment ini tidak menyediakan Haar Cascade; gunakan model Teachable Machine atau YOLO.")
-        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        face_cascade = cv2.CascadeClassifier(cascade_path)
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
-        processed = img.copy()
-        for (x, y, fw, fh) in faces:
-            cv2.rectangle(processed, (x, y), (x + fw, y + fh), (0, 255, 255), 2)
-            cv2.putText(processed, "Face", (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
-        meta["faces_detected"] = len(faces)
+        # Safe Haar Cascade check without raising HTTP 500 on headless wheels
+        cascade_path = (
+            os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+            if hasattr(cv2, "data")
+            else ""
+        )
+        if not cascade_path or not os.path.exists(cascade_path):
+            processed = img.copy()
+            meta["faces_detected"] = 0
+            meta["note"] = "Haar Cascade XML tidak tersedia di environment ini"
+        else:
+            face_cascade = cv2.CascadeClassifier(cascade_path)
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+            processed = img.copy()
+            for (x, y, fw, fh) in faces:
+                cv2.rectangle(processed, (x, y), (x + fw, y + fh), (0, 255, 255), 2)
+                cv2.putText(processed, "Face", (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+            meta["faces_detected"] = len(faces)
 
     else:
         processed = img

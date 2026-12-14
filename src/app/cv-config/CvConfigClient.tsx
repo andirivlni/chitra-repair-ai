@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BarChart3,
@@ -183,6 +183,8 @@ function VisionStudioContent() {
   const [filterResult, setFilterResult] = useState<FilterPreviewResult | null>(
     null
   );
+  const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filterAbortRef = useRef<AbortController | null>(null);
 
   // Model AI Registration & Webhook Tester
   const [name, setName] = useState("");
@@ -370,8 +372,17 @@ function VisionStudioContent() {
     }
   };
 
-  const handleApplyFilter = async () => {
+  const applyFilterWithOptions = async (
+    nextFilterType: string,
+    nextCanny1: number,
+    nextCanny2: number,
+    nextBlurKernel: number
+  ) => {
     if (!selectedFile || !canEdit) return;
+    filterAbortRef.current?.abort();
+    const controller = new AbortController();
+    filterAbortRef.current = controller;
+
     setIsProcessing(true);
     setInferenceError(null);
 
@@ -382,15 +393,16 @@ function VisionStudioContent() {
       form.append("engineUrl", fastApiUrl.trim());
       if (apiKey.trim()) form.append("apiKey", apiKey.trim());
       form.append("file", optimizedFile);
-      form.append("filter_type", filterType);
-      form.append("canny1", String(canny1));
-      form.append("canny2", String(canny2));
-      form.append("blur_kernel", String(blurKernel));
+      form.append("filter_type", nextFilterType);
+      form.append("canny1", String(nextCanny1));
+      form.append("canny2", String(nextCanny2));
+      form.append("blur_kernel", String(nextBlurKernel));
 
       const res = await fetch("/api/cv-engine", {
         method: "POST",
         credentials: "include",
         body: form,
+        signal: controller.signal,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok || !data?.result?.image_base64) {
@@ -408,21 +420,52 @@ function VisionStudioContent() {
       if (typeof meta.faces_detected === "number") {
         extraParts.push(`${meta.faces_detected} wajah`);
       }
+      if (typeof meta.note === "string" && meta.note) {
+        extraParts.push(meta.note);
+      }
 
       setTestResult(null);
       setFilterResult({
         imageBase64: data.result.image_base64,
-        filter: String(meta.filter ?? filterType),
+        filter: String(meta.filter ?? nextFilterType),
         width: meta.width,
         height: meta.height,
         extra: extraParts.join(" · ") || undefined,
       });
       setEngineStatus("connected");
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setInferenceError("Gagal menghubungi proxy /api/cv-engine.");
     } finally {
-      setIsProcessing(false);
+      if (filterAbortRef.current === controller) {
+        setIsProcessing(false);
+      }
     }
+  };
+
+  const handleApplyFilter = async () => {
+    await applyFilterWithOptions(filterType, canny1, canny2, blurKernel);
+  };
+
+  const scheduleSliderFilterRefresh = (
+    nextCanny1: number,
+    nextCanny2: number,
+    nextBlurKernel: number
+  ) => {
+    if (!selectedFile || !canEdit || !filterResult) return;
+    if (filterDebounceRef.current) {
+      clearTimeout(filterDebounceRef.current);
+    }
+    filterDebounceRef.current = setTimeout(() => {
+      void applyFilterWithOptions(
+        filterType,
+        nextCanny1,
+        nextCanny2,
+        nextBlurKernel
+      );
+    }, 220);
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
@@ -815,20 +858,40 @@ function VisionStudioContent() {
                     </label>
                     <select
                       value={filterType}
-                      onChange={(e) => setFilterType(e.target.value)}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setFilterType(nextVal);
+                        if (selectedFile && canEdit) {
+                          void applyFilterWithOptions(
+                            nextVal,
+                            canny1,
+                            canny2,
+                            blurKernel
+                          );
+                        }
+                      }}
                       className="w-full h-9 px-3 rounded-md border border-black/[0.10] bg-white font-medium text-[#171717] outline-none focus:border-[#f18f38] cursor-pointer"
                     >
                       <option value="canny_edge">
-                        Canny Edge Detection (Deteksi Kontur)
+                        Canny Edge Detection (Deteksi Tepi)
+                      </option>
+                      <option value="contours">
+                        Contour Detection (Deteksi Kontur)
+                      </option>
+                      <option value="clahe">
+                        CLAHE Contrast Boost (Perjelas Area Gelap)
+                      </option>
+                      <option value="sharpen">
+                        Sharpen (Pertajam Detail Foto)
                       </option>
                       <option value="gaussian_blur">
                         Gaussian Blur (Denoising)
                       </option>
-                      <option value="threshold">Binary Threshold</option>
-                      <option value="grayscale">Grayscale Conversion</option>
-                      <option value="contours">Contour Detection</option>
-                      <option value="face_detect">
-                        Haar Cascade Face Detect
+                      <option value="threshold">
+                        Binary Threshold (Hitam-Putih)
+                      </option>
+                      <option value="grayscale">
+                        Grayscale Conversion (Abu-abu)
                       </option>
                     </select>
                   </div>
@@ -848,7 +911,15 @@ function VisionStudioContent() {
                           max="250"
                           step="10"
                           value={canny1}
-                          onChange={(e) => setCanny1(Number(e.target.value))}
+                          onChange={(e) => {
+                            const nextVal = Number(e.target.value);
+                            setCanny1(nextVal);
+                            scheduleSliderFilterRefresh(
+                              nextVal,
+                              canny2,
+                              blurKernel
+                            );
+                          }}
                           className="w-full accent-[#171717] cursor-pointer"
                         />
                       </div>
@@ -865,7 +936,15 @@ function VisionStudioContent() {
                           max="350"
                           step="10"
                           value={canny2}
-                          onChange={(e) => setCanny2(Number(e.target.value))}
+                          onChange={(e) => {
+                            const nextVal = Number(e.target.value);
+                            setCanny2(nextVal);
+                            scheduleSliderFilterRefresh(
+                              canny1,
+                              nextVal,
+                              blurKernel
+                            );
+                          }}
                           className="w-full accent-[#171717] cursor-pointer"
                         />
                       </div>
@@ -886,11 +965,53 @@ function VisionStudioContent() {
                         max="21"
                         step="2"
                         value={blurKernel}
-                        onChange={(e) => setBlurKernel(Number(e.target.value))}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value);
+                          setBlurKernel(nextVal);
+                          scheduleSliderFilterRefresh(canny1, canny2, nextVal);
+                        }}
                         className="w-full accent-[#171717] cursor-pointer"
                       />
                     </div>
                   )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-black/[0.06]">
+                    {selectedFile ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!canEdit || isProcessing}
+                            onClick={handleApplyFilter}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#171717] hover:bg-[#262626] text-white cursor-pointer disabled:opacity-50"
+                          >
+                            <Filter className="w-3.5 h-3.5" strokeWidth={1.5} />
+                            <span>Terapkan Filter</span>
+                          </button>
+                          {(filterResult || testResult) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFilterResult(null);
+                                setTestResult(null);
+                                setInferenceError(null);
+                              }}
+                              className="inline-flex items-center h-8 px-2.5 rounded-md text-xs font-medium border border-black/[0.10] bg-white hover:bg-[#f4f4f5] text-[#525252] cursor-pointer"
+                            >
+                              Reset ke Foto Asli
+                            </button>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#737373]">
+                          Otomatis update saat filter diganti
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-[#737373]">
+                        Upload foto di panel kanan terlebih dahulu untuk menguji filter OpenCV.
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
