@@ -1,3 +1,4 @@
+import ast
 import base64
 import os
 import time
@@ -60,7 +61,7 @@ def inspect_cv_model(model_path: Optional[str]) -> Dict[str, Any]:
         input_meta = session.get_inputs()[0] if session else None
         info["task"] = "object_detection"
         info["input"] = list(input_meta.shape) if input_meta else "unavailable"
-        info["labels"] = COCO_CLASSES
+        info["labels"] = get_onnx_class_names(session) if session else COCO_CLASSES
     elif path.lower().endswith(".tflite"):
         interpreter = get_tflite_interpreter(path)
         input_meta = interpreter.get_input_details()[0] if interpreter else None
@@ -77,6 +78,37 @@ def inspect_cv_model(model_path: Optional[str]) -> Dict[str, Any]:
         info["task"] = "object_detection"
         info["labels"] = []
     return info
+
+
+def get_onnx_class_names(session: Any) -> List[str]:
+    """Extracts class names from Ultralytics ONNX metadata, falling back to COCO."""
+    try:
+        meta = session.get_modelmeta().custom_metadata_map or {}
+        raw_names = meta.get("names")
+        if raw_names:
+            parsed = ast.literal_eval(raw_names)
+            if isinstance(parsed, dict):
+                return [str(parsed[k]) for k in sorted(parsed.keys())]
+            if isinstance(parsed, (list, tuple)):
+                return [str(v) for v in parsed]
+    except Exception as e:
+        logger.debug(f"Could not parse ONNX class metadata, using COCO fallback: {e}")
+    return COCO_CLASSES
+
+
+def letterbox_image(img: np.ndarray, new_shape: int = 640) -> Tuple[np.ndarray, float, float, float]:
+    """Resizes image with aspect-ratio-preserving gray padding matching YOLO preprocessing."""
+    h, w = img.shape[:2]
+    ratio = min(new_shape / h, new_shape / w)
+    new_w, new_h = int(round(w * ratio)), int(round(h * ratio))
+    dw, dh = (new_shape - new_w) / 2.0, (new_shape - new_h) / 2.0
+    resized = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
+    left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
+    padded = cv2.copyMakeBorder(
+        resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+    )
+    return padded, ratio, dw, dh
 
 
 def get_onnx_session(model_path: Optional[str] = None):
@@ -158,7 +190,8 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
 
 def encode_image_to_base64(image: np.ndarray, ext: str = ".jpg") -> str:
     """Encodes OpenCV image array to base64 data URI string."""
-    success, buffer = cv2.imencode(ext, image)
+    params = [cv2.IMWRITE_JPEG_QUALITY, 85] if ext.lower() in [".jpg", ".jpeg"] else []
+    success, buffer = cv2.imencode(ext, image, params)
     if not success:
         raise ValueError("Gagal melakukan encoding gambar ke format JPEG.")
     b64_str = base64.b64encode(buffer).decode("utf-8")
@@ -256,8 +289,89 @@ def run_yolo_detection(
         elif os.path.exists(pt_fallback):
             model_path = pt_fallback
 
-    # 1. Try PyTorch YOLO (.pt) or Ultralytics ONNX (.onnx)
-    if model_path and (model_path.endswith(".pt") or model_path.endswith(".onnx")) and os.path.exists(model_path):
+    # Prefer companion .onnx model when available for fast CPU ONNX Runtime inference
+    if model_path and model_path.lower().endswith(".pt"):
+        sibling_onnx = os.path.splitext(model_path)[0] + ".onnx"
+        if os.path.exists(sibling_onnx):
+            model_path = sibling_onnx
+
+    # 1. Fast ONNX Runtime path (.onnx) with Ultralytics metadata class names & letterbox
+    if model_path and model_path.lower().endswith(".onnx") and os.path.exists(model_path):
+        session = get_onnx_session(model_path)
+        if session is not None:
+            input_meta = session.get_inputs()[0]
+            in_shape = input_meta.shape
+            input_size = int(in_shape[2]) if len(in_shape) >= 4 and isinstance(in_shape[2], int) else 640
+
+            padded_img, ratio, dw, dh = letterbox_image(img, input_size)
+            input_data = cv2.cvtColor(padded_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+            input_data = np.transpose(input_data, (2, 0, 1))
+            input_data = np.expand_dims(input_data, axis=0)
+
+            outputs = session.run(None, {input_meta.name: input_data})
+            output = outputs[0]
+
+            class_names = get_onnx_class_names(session)
+            predictions = np.squeeze(output).T
+            scores = np.max(predictions[:, 4:], axis=1)
+            mask = scores > conf_threshold
+            predictions = predictions[mask, :]
+            scores = scores[mask]
+
+            if len(scores) > 0:
+                class_ids = np.argmax(predictions[:, 4:], axis=1)
+                boxes = predictions[:, :4]
+
+                x1 = ((boxes[:, 0] - boxes[:, 2] / 2 - dw) / ratio).astype(int)
+                y1 = ((boxes[:, 1] - boxes[:, 3] / 2 - dh) / ratio).astype(int)
+                w = (boxes[:, 2] / ratio).astype(int)
+                h = (boxes[:, 3] / ratio).astype(int)
+
+                cv_boxes = [[int(x1[i]), int(y1[i]), int(w[i]), int(h[i])] for i in range(len(x1))]
+                indices = cv2.dnn.NMSBoxes(cv_boxes, scores.tolist(), conf_threshold, 0.45)
+
+                for i in indices:
+                    idx = int(i)
+                    cid = int(class_ids[idx])
+                    conf = float(scores[idx])
+                    label = class_names[cid] if cid < len(class_names) else f"class_{cid}"
+
+                    bx, by, bw, bh = cv_boxes[idx]
+                    bx2 = min(orig_w, bx + bw)
+                    by2 = min(orig_h, by + bh)
+                    bx = max(0, bx)
+                    by = max(0, by)
+
+                    boxes_out.append(BoundingBox(
+                        label=label,
+                        confidence=round(conf, 3),
+                        x1=bx,
+                        y1=by,
+                        x2=bx2,
+                        y2=by2
+                    ))
+                    classes_summary[label] = classes_summary.get(label, 0) + 1
+
+                    color = CLASS_COLORS[cid % len(CLASS_COLORS)]
+                    cv2.rectangle(annotated, (bx, by), (bx2, by2), color, 2)
+                    text = f"{label} {int(conf * 100)}%"
+                    (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+                    cv2.rectangle(annotated, (bx, by - 20), (bx + tw + 6, by), color, -1)
+                    cv2.putText(annotated, text, (bx + 3, by - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+
+            elapsed_ms = (time.time() - start_time) * 1000
+            return DetectionResult(
+                success=True,
+                total_detected=len(boxes_out),
+                classes_summary=classes_summary,
+                boxes=boxes_out,
+                execution_time_ms=round(elapsed_ms, 2),
+                annotated_image_base64=encode_image_to_base64(annotated),
+                original_dimensions={"width": orig_w, "height": orig_h}
+            )
+
+    # 2. PyTorch YOLO (.pt) fallback
+    if model_path and model_path.lower().endswith(".pt") and os.path.exists(model_path):
         pt_model = get_yolo_pt_model(model_path)
         if pt_model is not None:
             try:
@@ -302,80 +416,7 @@ def run_yolo_detection(
                     original_dimensions={"width": orig_w, "height": orig_h}
                 )
             except Exception as e:
-                logger.warning(f"Ultralytics inference on {model_path} failed, trying raw ONNX fallback: {e}")
-
-    # 2. Try ONNX Runtime (.onnx)
-    session = get_onnx_session(model_path) if (model_path and model_path.endswith(".onnx")) else None
-    if session is not None:
-        input_size = 640
-        input_img = cv2.resize(img, (input_size, input_size))
-        input_data = cv2.cvtColor(input_img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-        input_data = np.transpose(input_data, (2, 0, 1))
-        input_data = np.expand_dims(input_data, axis=0)
-
-        input_name = session.get_inputs()[0].name
-        outputs = session.run(None, {input_name: input_data})
-        output = outputs[0]
-
-        predictions = np.squeeze(output).T
-        scores = np.max(predictions[:, 4:], axis=1)
-        predictions = predictions[scores > conf_threshold, :]
-        scores = scores[scores > conf_threshold]
-
-        if len(scores) > 0:
-            class_ids = np.argmax(predictions[:, 4:], axis=1)
-            boxes = predictions[:, :4]
-
-            scale_x = orig_w / input_size
-            scale_y = orig_h / input_size
-
-            x1 = ((boxes[:, 0] - boxes[:, 2] / 2) * scale_x).astype(int)
-            y1 = ((boxes[:, 1] - boxes[:, 3] / 2) * scale_y).astype(int)
-            w = (boxes[:, 2] * scale_x).astype(int)
-            h = (boxes[:, 3] * scale_y).astype(int)
-
-            cv_boxes = [[int(x1[i]), int(y1[i]), int(w[i]), int(h[i])] for i in range(len(x1))]
-            indices = cv2.dnn.NMSBoxes(cv_boxes, scores.tolist(), conf_threshold, 0.45)
-
-            for i in indices:
-                idx = int(i)
-                cid = int(class_ids[idx])
-                conf = float(scores[idx])
-                label = COCO_CLASSES[cid] if cid < len(COCO_CLASSES) else f"class_{cid}"
-
-                bx, by, bw, bh = cv_boxes[idx]
-                bx2 = min(orig_w, bx + bw)
-                by2 = min(orig_h, by + bh)
-                bx = max(0, bx)
-                by = max(0, by)
-
-                boxes_out.append(BoundingBox(
-                    label=label,
-                    confidence=round(conf, 3),
-                    x1=bx,
-                    y1=by,
-                    x2=bx2,
-                    y2=by2
-                ))
-                classes_summary[label] = classes_summary.get(label, 0) + 1
-
-                color = CLASS_COLORS[cid % len(CLASS_COLORS)]
-                cv2.rectangle(annotated, (bx, by), (bx2, by2), color, 2)
-                text = f"{label} {int(conf * 100)}%"
-                (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-                cv2.rectangle(annotated, (bx, by - 20), (bx + tw + 6, by), color, -1)
-                cv2.putText(annotated, text, (bx + 3, by - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-
-        elapsed_ms = (time.time() - start_time) * 1000
-        return DetectionResult(
-            success=True,
-            total_detected=len(boxes_out),
-            classes_summary=classes_summary,
-            boxes=boxes_out,
-            execution_time_ms=round(elapsed_ms, 2),
-            annotated_image_base64=encode_image_to_base64(annotated),
-            original_dimensions={"width": orig_w, "height": orig_h}
-        )
+                logger.warning(f"Ultralytics inference on {model_path} failed: {e}")
 
     # 3. Try TensorFlow Lite (.tflite)
     if model_path and model_path.endswith(".tflite") and os.path.exists(model_path):

@@ -68,7 +68,17 @@ async def lifespan(app: FastAPI):
     def _warm_default_cv_model():
         try:
             configured = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
-            if configured.endswith(".pt") and os.path.exists(configured):
+            sibling_onnx = os.path.splitext(configured)[0] + ".onnx"
+            if os.path.exists(sibling_onnx):
+                import numpy as np
+                from app.services.cv_service import get_onnx_session
+                sess = get_onnx_session(sibling_onnx)
+                if sess is not None:
+                    inp_meta = sess.get_inputs()[0]
+                    sz = int(inp_meta.shape[2]) if len(inp_meta.shape) >= 4 and isinstance(inp_meta.shape[2], int) else 640
+                    sess.run(None, {inp_meta.name: np.zeros((1, 3, sz, sz), dtype=np.float32)})
+                logger.info(f"Preloaded fast ONNX model: {sibling_onnx}")
+            elif configured.endswith(".pt") and os.path.exists(configured):
                 from app.services.cv_service import get_yolo_pt_model
                 get_yolo_pt_model(configured)
                 logger.info(f"Preloaded default YOLO model: {configured}")

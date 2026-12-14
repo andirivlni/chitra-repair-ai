@@ -48,6 +48,50 @@ interface ModelBenchmarkMetrics {
   architecture: string;
 }
 
+async function prepareImageForUpload(file: File, maxDim = 1280): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 350 * 1024) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      if (scale >= 1 && file.type === "image/jpeg") {
+        resolve(file);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, "") || "frame";
+          resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+        },
+        "image/jpeg",
+        0.88
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 function resolveModelMetrics(modelName: string): ModelBenchmarkMetrics {
   const lower = modelName.toLowerCase();
   if (lower.includes("exp-4") || lower.includes("exp4")) {
@@ -278,11 +322,12 @@ function VisionStudioContent() {
     setInferenceError(null);
 
     try {
+      const optimizedFile = await prepareImageForUpload(selectedFile);
       const form = new FormData();
       form.append("action", "detect");
       form.append("engineUrl", fastApiUrl.trim());
       if (apiKey.trim()) form.append("apiKey", apiKey.trim());
-      form.append("file", selectedFile);
+      form.append("file", optimizedFile);
       form.append(
         "confidence",
         String(confThreshold ?? activeModel.confidenceThreshold)
@@ -331,11 +376,12 @@ function VisionStudioContent() {
     setInferenceError(null);
 
     try {
+      const optimizedFile = await prepareImageForUpload(selectedFile);
       const form = new FormData();
       form.append("action", "filter");
       form.append("engineUrl", fastApiUrl.trim());
       if (apiKey.trim()) form.append("apiKey", apiKey.trim());
-      form.append("file", selectedFile);
+      form.append("file", optimizedFile);
       form.append("filter_type", filterType);
       form.append("canny1", String(canny1));
       form.append("canny2", String(canny2));
