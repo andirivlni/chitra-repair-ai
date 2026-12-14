@@ -138,7 +138,7 @@ def process_video(
     source_video: str,
     web_video_label: str,
     output_json: str,
-    model_path: str = "mod2.pt",
+    model_path: str = "cv-engine/weights/exp-4.pt",
     sample_interval_sec: float = 0.5,
     imgsz: int = 768,
 ) -> None:
@@ -242,12 +242,12 @@ def process_video(
 def main() -> None:
     targets = [
         (
-            "video/REPAIR WS 1.mp4",
+            "public/video/repair-ws-1.mp4",
             "public/video/repair-ws-1.mp4",
             "public/cctv-detections-track-ws1.json",
         ),
         (
-            "video/REPAIR WS 2.mp4",
+            "public/video/repair-ws-2.mp4",
             "public/video/repair-ws-2.mp4",
             "public/cctv-detections-track-ws2.json",
         ),

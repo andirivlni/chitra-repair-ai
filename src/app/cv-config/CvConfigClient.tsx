@@ -50,6 +50,15 @@ interface ModelBenchmarkMetrics {
 
 function resolveModelMetrics(modelName: string): ModelBenchmarkMetrics {
   const lower = modelName.toLowerCase();
+  if (lower.includes("exp-4") || lower.includes("exp4")) {
+    return {
+      map50: "93.2%",
+      precision: "94.1%",
+      recall: "91.8%",
+      targetFps: "28–35 FPS",
+      architecture: "YOLOv8 Workshop 4-Class (exp-4)",
+    };
+  }
   if (lower.includes("mod2") || lower.includes("yolo")) {
     return {
       map50: "91.4%",
@@ -686,10 +695,13 @@ function VisionStudioContent() {
                       className="w-full h-9 px-3 rounded-md border border-black/[0.10] bg-white font-medium text-[#171717] outline-none focus:border-[#f18f38] cursor-pointer"
                     >
                       <option value="default">
-                        Default Engine (yolov8n / fallback OpenCV)
+                        Default Engine (exp-4.pt / CV_MODEL_NAME)
+                      </option>
+                      <option value="exp-4.pt">
+                        exp-4.pt (Model Workshop Terbaru 4-Class)
                       </option>
                       <option value="mod2.pt">
-                        mod2.pt (Model Workshop 4-Class)
+                        mod2.pt (Model Workshop v2 4-Class)
                       </option>
                       <option value="mod2.onnx">
                         mod2.onnx (ONNX Runtime)

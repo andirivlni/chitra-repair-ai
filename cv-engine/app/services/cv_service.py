@@ -249,13 +249,12 @@ def run_yolo_detection(
 
     # Determine default path if none provided
     if not model_path or model_path == "default":
-        # Check if default .pt or .onnx exists in weights dir
-        pt_default = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
-        onnx_default = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
-        if os.path.exists(pt_default):
-            model_path = pt_default
-        elif os.path.exists(onnx_default):
-            model_path = onnx_default
+        configured_default = os.path.join(settings.WEIGHTS_DIR, settings.CV_MODEL_NAME)
+        pt_fallback = os.path.join(settings.WEIGHTS_DIR, "yolov8n.pt")
+        if os.path.exists(configured_default):
+            model_path = configured_default
+        elif os.path.exists(pt_fallback):
+            model_path = pt_fallback
 
     # 1. Try PyTorch YOLO (.pt) or Ultralytics ONNX (.onnx)
     if model_path and (model_path.endswith(".pt") or model_path.endswith(".onnx")) and os.path.exists(model_path):

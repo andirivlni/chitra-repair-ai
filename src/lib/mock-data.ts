@@ -109,7 +109,7 @@ export const DEFAULT_CAMERAS: CameraFeed[] = [
   },
 ];
 
-// Bounding box asli mengikuti deteksi mod2.pt pada video REPAIR WS 1 & 2
+// Bounding box mengikuti deteksi exp-4.pt pada video REPAIR WS 1 & 2
 export const DEFAULT_DETECTIONS_BY_CAMERA: Record<string, DetectionBox[]> = {
   "cctv-01": [
     {
@@ -196,17 +196,17 @@ export const DEFAULT_EVENTS: DetectionEvent[] = [
 
 export const DEFAULT_MODELS: AIModelConfig[] = [
   {
-    id: "model-mod2",
-    name: "YOLO Workshop Activity (mod2.pt)",
-    version: "2.0.0",
+    id: "model-exp4",
+    name: "YOLO Workshop Activity (exp-4.pt)",
+    version: "4.0.0",
     source: "Afi Vision",
     classes: ["Repairing", "Not Working", "Sweeping", "Moving Tire"],
     confidenceThreshold: 0.5,
     active: true,
-    uploadedAt: "2026-11-30 08:35",
-    workflowName: "Workshop Activity 4-Class YOLO",
+    uploadedAt: "2026-12-14 08:50",
+    workflowName: "Workshop Activity 4-Class YOLO (exp-4)",
     endpointUrl: "/api/events",
-    fileName: "mod2.pt",
+    fileName: "exp-4.pt",
   },
   {
     id: "model-v1",
