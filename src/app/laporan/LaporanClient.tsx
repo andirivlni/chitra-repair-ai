@@ -492,10 +492,12 @@ export default function LaporanClient() {
                 }}
                 className="h-8 px-2.5 rounded-md border border-black/[0.10] bg-white text-[#171717] font-mono outline-none focus:border-[#f18f38] cursor-pointer"
               >
-                <option value="all">Semua Tanggal</option>
-                {availableDates.map((d) => (
+                {(availableDates.length > 0
+                  ? availableDates
+                  : [activeDateLabel]
+                ).map((d) => (
                   <option key={d} value={d}>
-                    {d}
+                    {d} (Hari Ini)
                   </option>
                 ))}
               </select>

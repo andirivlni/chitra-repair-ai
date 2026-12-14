@@ -141,7 +141,7 @@ async function main() {
     });
 
     // Initial Durations for Shift 1
-    const today = "2026-11-13";
+    const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
     await prisma.shiftDuration.createMany({
       data: [
         {

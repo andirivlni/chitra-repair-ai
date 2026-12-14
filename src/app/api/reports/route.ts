@@ -30,7 +30,6 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const dateParam = searchParams.get("date")?.trim() || "latest";
     const cameraIdParam = searchParams.get("cameraId")?.trim() || "all";
     const tzOffset = resolveTzOffset(searchParams.get("tzOffset"));
 
@@ -43,61 +42,26 @@ export async function GET(request: NextRequest) {
     const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
     const skip = (page - 1) * limit;
 
-    const [durationDates, latestEvents] = await Promise.all([
-      prisma.shiftDuration.findMany({
-        select: { date: true },
-        distinct: ["date"],
-        orderBy: { date: "desc" },
-      }),
-      prisma.detectionEvent.findMany({
-        select: { timestamp: true },
-        orderBy: { timestamp: "desc" },
-        take: 250,
-      }),
-    ]);
-
-    const dateSet = new Set<string>();
     const todayKey = toLocalDateKeyFromUtc(new Date(), tzOffset);
-    dateSet.add(todayKey);
-    for (const d of durationDates) {
-      if (isValidDateKey(d.date)) dateSet.add(d.date);
-    }
-    for (const e of latestEvents) {
-      dateSet.add(toLocalDateKeyFromUtc(e.timestamp, tzOffset));
-    }
-    const availableDates = Array.from(dateSet).sort((a, b) =>
-      b.localeCompare(a)
-    );
-
-    const resolvedDate =
-      dateParam === "all"
-        ? "all"
-        : dateParam === "latest"
-        ? availableDates[0] ?? todayKey
-        : isValidDateKey(dateParam)
-        ? dateParam
-        : todayKey;
+    const availableDates = [todayKey];
+    const resolvedDate = todayKey;
 
     const cameraFilter =
       cameraIdParam && cameraIdParam !== "all" ? cameraIdParam : null;
 
     const durationWhere = {
-      ...(resolvedDate !== "all" ? { date: resolvedDate } : {}),
+      date: resolvedDate,
       ...(cameraFilter ? { zone: { camera: { code: cameraFilter } } } : {}),
     };
 
+    const { start, end } = getLocalDayBoundsUtc(resolvedDate, tzOffset);
     const eventWhere: {
       camera?: { code: string };
-      timestamp?: { gte: Date; lte: Date };
-    } = {};
-
-    if (cameraFilter) {
-      eventWhere.camera = { code: cameraFilter };
-    }
-    if (resolvedDate !== "all") {
-      const { start, end } = getLocalDayBoundsUtc(resolvedDate, tzOffset);
-      eventWhere.timestamp = { gte: start, lte: end };
-    }
+      timestamp: { gte: Date; lte: Date };
+    } = {
+      timestamp: { gte: start, lte: end },
+      ...(cameraFilter ? { camera: { code: cameraFilter } } : {}),
+    };
 
     const [
       durationRows,
